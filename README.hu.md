@@ -2,7 +2,7 @@
 
 Nyisd meg az [A sejt mélyén](https://tothur.github.io/cellsim/#hu) című játékot egy WebGL 2-t támogató böngészőben, bekapcsolt hardveres gyorsítással. A játékhoz nincs szükség internetkapcsolatra. Induláskor egy mitokondrium van a célkeresztben. Az első szimulált Raman-spektrum felvételéhez nyomd meg a **szóközt**.
 
-A felső eszköztáron és a menükben az **EN** és a **HU** gombbal válthatsz nyelvet. A hajó helyzete, a kameranézet, a kijelölt célpont és a mérési napló nyelvváltáskor megmarad. Ha a böngésző engedélyezi a helyi adattárolást, a játék megjegyzi a választásodat.
+A **Beállítások** menüben az **EN** és a **HU** gombbal válthatsz nyelvet. A hajó helyzete, a kameranézet, a kijelölt célpont és a korábbi mérések nyelvváltáskor megmarad. Ha a böngésző engedélyezi a helyi adattárolást, a játék megjegyzi a választásodat.
 
 ## Irányítás
 
@@ -14,7 +14,7 @@ A felső eszköztáron és a menükben az **EN** és a **HU** gombbal válthatsz
 | ↑ / ↓ | A hajóorr emelése / süllyesztése |
 | Q / E | Merülés / emelkedés az orr irányának megváltoztatása nélkül |
 | Y / X | Oldalazás balra / jobbra magyar billentyűzeten. Angol kiosztáson a Z / X gombpár használható. |
-| C vagy kameraikon | Nézetváltás |
+| C vagy Beállítások → Kameranézet | Nézetváltás |
 | 1 / 2 / 3 / 4 | Követőnézet / oldalnézet / felülnézet / belső nézet |
 | Húzás a jobb egérgombbal vagy az Option gomb nyomva tartásával | A kamera forgatása a tengeralattjáró körül. A C gombbal visszatérhetsz a követőnézethez. |
 | Húzás | Kormányzás vízszintesen és függőlegesen |
@@ -25,16 +25,11 @@ A felső eszköztáron és a menükben az **EN** és a **HU** gombbal válthatsz
 | V vagy Citoszol | A környező citoszol vizsgálata |
 | Esc vagy Követés vége | A kijelölés törlése. A műszer ismét előre céloz. |
 | N | Fordulás a következő célpont felé |
-| Tab vagy Napló | A hat célpont listája. A hajó a kiválasztott célpont felé fordul. Rövid leírást is kapsz róla. |
 | L | Fényszórók be- és kikapcsolása |
-| H / P | Súgó / szünet |
-| F / R | Műszerek elrejtése vagy megjelenítése / visszatérés a kezdőpontra a mérési napló megőrzésével |
+| H / P | Súgó / beállítások és szünet |
+| F / R | Műszerek elrejtése vagy megjelenítése / visszatérés a kezdőpontra a mérések megőrzésével |
 
 A bal karral előre, hátra és oldalra haladhatsz. A gyorsmenethez told teljesen előre. A jobb karral kormányozhatsz, a nyilakkal emelkedhetsz és merülhetsz. Koppintással mérhetsz, két ujjal nagyíthatsz és kicsinyíthetsz. Az iránytűn az északi irányt a játékban önkényesen jelöltük ki.
-
-## A sejthártya közelről
-
-Az **M** billentyűvel vagy a **Sejthártya** gombbal megállíthatod a játékot, és megnyithatod a sejthártya nagyított térbeli metszetét. Húzással forgathatod, a görgővel nagyíthatod. A részletek leírásához kattints a modellen látható összetevőkre vagy a jelmagyarázat elemeire. A középső ioncsatorna metszetén az ionok áthaladását is láthatod. A méretarányok, a színek és a mozgások a szemléltetést szolgálják. Az **M** vagy az **Esc** billentyűvel térhetsz vissza a hajóhoz. [A sejthártya szerkezete](https://www.ncbi.nlm.nih.gov/books/NBK9928/)
 
 ## Mit látsz a sejtben?
 
@@ -63,7 +58,7 @@ A fénylő pontok az áramlást szemléltetik. A hajócsavar tengelyével párhu
 
 Bármilyen távolságból rákattinthatsz a vizsgálandó részletre. A **Réteg** gombbal egyazon látóirány mentén másik célpontot is választhatsz, például az ER felszínén ülő riboszómát, a mitokondrium belsejét vagy egy vezikula tartalmát. A listában minden célponttípus egyszer szerepel. Ha a látóirányban csak a távoli sejthártya látszik, a műszer először a citoszolt jelöli ki. A sejthártyát a következő rétegben éred el.
 
-A műszer a kijelölés törléséig követi a mozgó célpontot is. A mérési naplóban hat célpont szerepel. Elég egy részletüket megvizsgálnod. Ha például egy krisztát választasz ki, a játék a mitokondrium vizsgálatát is rögzíti. A további mintákat szabadon vizsgálhatod. A tengeralattjáró alkatrészeinél a játék az anyag vagy az alkatrész nevét jeleníti meg, mivel ezekhez nincs referenciaspektrum.
+A műszer a kijelölés törléséig követi a mozgó célpontot is. A játék hat célpont vizsgálatát követi. Elég egy részletüket megvizsgálnod. Ha például egy krisztát választasz ki, a játék a mitokondrium vizsgálatát is rögzíti. A további mintákat szabadon vizsgálhatod. A tengeralattjáró alkatrészeinél a játék az anyag vagy az alkatrész nevét jeleníti meg, mivel ezekhez nincs referenciaspektrum.
 
 ## A Raman-spektrum értelmezése
 

@@ -2,7 +2,7 @@
 
 Open [Cell Dive](https://tothur.github.io/cellsim/) directly in a modern desktop browser with WebGL 2 and hardware acceleration. Everything needed to play is inside that file. The game starts facing a mitochondrion. Press Space to collect the first spectrum.
 
-Choose **EN** or **HU** in the toolbar or any menu. Switching languages keeps your current dive, camera, selected target and survey progress. The game uses your browser language on first launch and remembers your choice when local storage is available. The [Hungarian guide](README.hu.md) covers the same controls.
+Choose **EN** or **HU** in **Settings**. Switching languages keeps your current dive, camera, selected target and survey progress. The game uses your browser language on first launch and remembers your choice when local storage is available. The [Hungarian guide](README.hu.md) covers the same controls.
 
 ## Piloting
 
@@ -14,7 +14,7 @@ Choose **EN** or **HU** in the toolbar or any menu. Switching languages keeps yo
 | ↑ / ↓ | Pitch up / down |
 | Q / E | Descend / ascend |
 | Z / X | Translate left / right without turning. Combine with thrust or vertical movement. |
-| C or camera button | Cycle chase, side, overhead and pilot views |
+| C or Settings → Camera view | Cycle chase, side, overhead and pilot views |
 | 1 / 2 / 3 / 4 | Jump directly to chase / side / overhead / pilot |
 | Right-drag or Option-drag | Orbit the submarine without steering. Press C to return to chase. |
 | Drag | Steer horizontally and vertically |
@@ -25,16 +25,11 @@ Choose **EN** or **HU** in the toolbar or any menu. Switching languages keeps yo
 | V or Cytosol | Sample the surrounding solution |
 | Esc or Release | Clear the selection and restore forward aim |
 | N | Turn toward another survey target |
-| Tab or Survey | Choose a structure to face and see a short biological note |
 | L | Toggle headlights |
-| H / P | Controls / pause |
+| H / P | Controls / settings and pause |
 | F / R | Toggle instruments / return to the start, keeping scans |
 
 Use the left stick to move forward, reverse or slide sideways. Push fully forward to boost. Steer with the right stick and use the arrows to rise or dive. Tap to scan and pinch to zoom. The survey tracks six structures for the current session. Survey guidance turns the submarine toward a structure. The camera can move independently. The Raman panel shows the selected target and distance when a scan is locked. The lock follows the selected object as it moves. Press Esc to release it. The compass uses an arbitrary local north.
-
-## Membrane close-up
-
-Press **M** or select **Membrane** to pause the dive and inspect a magnified 3D cross-section. Drag to rotate, scroll to zoom, and select a component or its color key to read about it. Press **M** or **Esc** to return. The central channel is cut open to reveal ion passage. Sizes, colors and motion are illustrative. In the dive, phospholipid heads, channel assemblies and cortical attachments become clearer as you approach the plasma membrane. [Cell membrane organization](https://www.ncbi.nlm.nih.gov/books/NBK9928/)
 
 ## What the model shows
 

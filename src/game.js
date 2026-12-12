@@ -1,7 +1,6 @@
 import {touchControls} from './touch.js';
 import * as T from 'three';
 import {picker,expandSamples} from './scanner.js';
-import {membraneView} from './membrane.js';
 import {views} from './views.js';
 import {cytosolFlow} from './flow.js';
 import {cell,U,V,pi} from './bio.js';
@@ -188,7 +187,6 @@ function scan(dt){
      const fresh=!seen.has(goal);
      seen.add(target);seen.add(goal);
      const completed=bioSurveyCount();
-     $('count').textContent=completed+'/6';
      renderResult();
      $('result').hidden=false;resultTime=time+9;reading=-1;
      if(fresh&&typeof goal==='number'){
@@ -245,50 +243,27 @@ function plot(){
  c.stroke();c.lineTo(wt,100);c.lineTo(0,100);c.closePath();c.fillStyle='#4bf4cc23';c.fill();
  if(reading!==-1){c.fillStyle='#ffdc45';c.fillRect(wt*scanTime/1.55,0,3,100)}
 }
-let currentMenu,section,inspecting=false;
-function toggleSection(){
- if(paused)return;
- inspecting=!inspecting;
- resetInput();
- document.body.classList.toggle('section',inspecting);
- $('hud').hidden=false;
- if(inspecting){
-   section??=membraneView(renderer,canvas);
-   section.language(hu);
- }
- lastFrame=performance.now();
-}
-$('sectionButton').onclick=toggleSection;
-$('membraneBack').onclick=toggleSection;
 function close(){
  panel.close();
- document.querySelector('nav').prepend($('language'));
  paused=false;lastFrame=performance.now();document.activeElement?.blur();
 }
-function menu(type){
+function menu(help=false){
  if(paused){close();return}
  paused=true;resetInput();
- currentMenu=type;
- $('panelHead').append($('language'));
- renderMenu(type);
- panel.showModal();$('resume').focus();
+ $('help').open=help;
+ renderMenu();
+ panel.showModal();
+ panel.scrollTop=0;
 }
-function renderMenu(type){
- const body=$('body');
- $('heading').textContent=type==='log'?(hu?'Mérési napló  ·  ':'Cell survey  ·  ')+bioSurveyCount()+' / 6':
-   type==='pause'?(hu?'Szünet':'Dive paused'):(hu?'Irányítás':'Pilot controls');
- const intro=hu?'<p>A hajó a kiválasztott célpont felé fordul. A hat célponton kívül más sejtalkotókat is megvizsgálhatsz. Kattints vagy koppints a kívánt pontra. A Réteg gombbal az egymás mögötti részletek közül választhatsz.</p>':'<p>Select a survey target to turn toward it. Click or tap anywhere to scan, including structures beyond the six survey goals. Use Layer to scan deeper.</p>';
- const explanation=hu?'<p>A grafikon a szimulált Raman-spektrumot mutatja 650 és 1800 cm⁻¹ között. A sávok bizonyos molekulacsoportok jelenlétére utalhatnak. A vizsgált sejtalkotó nevét a játék a modellből ismeri.</p>':'<p>Simulated Raman traces span 650–1800 cm⁻¹. Band combinations suggest molecular groups. They do not uniquely identify a molecule or organelle.</p>';
- body.innerHTML=type==='log'?intro+samples.map(([n,m],i)=>'<button class="item" data-id="'+i+'"><span>'+n+'</span><b>'+(seen.has(i)?'✓ '+m:(hu?'Célzás →':'Locate →'))+'</b></button>').join('')+explanation:
- (hu?iranyitas:[['W / S','Accelerate / brake, then reverse'],['Shift + W','Boost'],['Z / X','Slide left / right'],['C or 1–4','Chase, side, overhead, pilot'],['Right-drag','Orbit · C returns to chase'],['Drag','Steer in any direction'],['A / D','Turn left / right'],['↑ / ↓','Pitch up / down'],['Q / E','Dive / rise'],['Click / tap','Scan any point in any view'],['Wheel / + −','Zoom in or out'],['M','Inspect the plasma membrane'],['Space','Scan or repeat'],['[ / ]','Previous / next layer'],['V / Esc','Sample cytosol / release target'],['N / Tab','Next target / survey log'],['L / P','Lights / pause'],['F / R','Hide instruments / return home']]).map(([key,text])=>'<div class="key"><kbd>'+key+'</kbd>'+text+'</div>').join('')+
- (hu?helpHU:'<p>Release thrust to slow down. Use the left stick to move forward, reverse or slide sideways. Push fully forward to boost. Steer with the right stick and use the arrows to rise or dive. Tap to scan and pinch to zoom. The camera button cycles views. A selected target stays locked as the camera moves. Choose Release to restore forward aim. Watch particles swirl behind the propeller as thrust changes.</p><p>Explore a stylized 24 µm human cell. Blue and violet barrel-shaped proteasomes break proteins into peptides. Look for green early endosomes sorting cargo and pink lysosomes breaking it down. Watch ribosomes build proteins along pink mRNA strands, vesicles ride microtubules and cargo move in both directions through nuclear pores. Colors, transparency, motion, filament widths and the probe are illustrative. The display models common Raman bands with synthetic intensities.</p>');
- body.querySelectorAll('.item').forEach(button=>button.onclick=()=>{const id=Number(button.dataset.id);close();guide(id);say(samples[id][3],5)});
+function renderMenu(){
+ $('body').innerHTML=
+ (hu?iranyitas:[['W / S','Accelerate / brake, then reverse'],['Shift + W','Boost'],['Z / X','Slide left / right'],['C or 1–4','Chase, side, overhead, pilot'],['Right-drag','Orbit · C returns to chase'],['Drag','Steer in any direction'],['A / D','Turn left / right'],['↑ / ↓','Pitch up / down'],['Q / E','Dive / rise'],['Click / tap','Scan any point in any view'],['Wheel / + −','Zoom in or out'],['Space','Scan or repeat'],['[ / ]','Previous / next layer'],['V / Esc','Sample cytosol / release target'],['N','Next target'],['L / P','Lights / settings and pause'],['F / R','Hide instruments / return home']]).map(([key,text])=>'<div class="key"><kbd>'+key+'</kbd>'+text+'</div>').join('')+
+ (hu?helpHU:'<p>Release thrust to slow down. Use the left stick to move forward, reverse or slide sideways. Push fully forward to boost. Steer with the right stick and use the arrows to rise or dive. Tap to scan and pinch to zoom. Choose Camera view in Settings to cycle views. A selected target stays locked as the camera moves. Choose Release to restore forward aim. Watch particles swirl behind the propeller as thrust changes.</p><p>Explore a stylized 24 µm human cell. Blue and violet barrel-shaped proteasomes break proteins into peptides. Look for green early endosomes sorting cargo and pink lysosomes breaking it down. Watch ribosomes build proteins along pink mRNA strands, vesicles ride microtubules and cargo move in both directions through nuclear pores. Colors, transparency, motion, filament widths and the probe are illustrative. The display models common Raman bands with synthetic intensities.</p>');
 }
 function switchLanguage(lang){
  hu=lang==='hu';
  samples=hu?hungarian:english;
  localize(lang,true);
- section?.language(hu);
  view.localize(hu);
  $('notice').hidden=true;
  updateSpeed(lastSpeed);
@@ -296,27 +271,23 @@ function switchLanguage(lang){
  scan(0);
  if(!$('result').hidden)renderResult();
  compass();
- if(paused)renderMenu(currentMenu);
+ if(paused)renderMenu();
 }
 for(const button of $('language').querySelectorAll('button')){
  button.onclick=()=>switchLanguage(button.dataset.locale);
 }
-function lamp(){U.lamp.value=1-U.lamp.value;$('lamp').classList.toggle('on',!!U.lamp.value)}
+function lamp(){U.lamp.value=1-U.lamp.value;$('lamp').setAttribute('aria-pressed',String(!!U.lamp.value))}
 $('scan').onclick=begin;$('lamp').onclick=lamp;$('resume').onclick=close;
-for(const id of ['help','log','pause'])$(id).onclick=()=>menu(id);
+$('settings').onclick=()=>menu();
 panel.oncancel=e=>{e.preventDefault();close()};
 addEventListener('keydown',e=>{
- const k=e.code;if(k==='Tab'||k==='Space'||k.startsWith('Arrow'))e.preventDefault();
- if(e.repeat)return;
- if(k==='KeyM'){toggleSection();return}
- if(inspecting){
-   if(k==='Escape')toggleSection();
-   if(k==='Equal'||k==='Minus')section.zoom(k==='Equal'?-.16:.16);
-   return;
- }
- if(k==='KeyP'||k==='KeyH'||k==='Tab'){menu(k==='Tab'?'log':k==='KeyP'?'pause':'help');return}
+ const k=e.code;
+ if(k==='KeyP'||k==='KeyH'){if(!e.repeat)menu(k==='KeyH');return}
  if(paused)return;
- if(k==='Escape'){if(layers.length)clearLock();else menu('pause');return}
+ if(k==='Space'&&document.activeElement?.tagName==='BUTTON')return;
+ if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
+ if(e.repeat)return;
+ if(k==='Escape'){if(layers.length)clearLock();else menu();return}
  if(k==='KeyV')selectAt(innerWidth/2,innerHeight/2,true);
  if(hu&&['ő','ú','[',']'].includes(e.key.toLowerCase()))changeLayer(['ú',']'].includes(e.key.toLowerCase())?1:-1);
  else if(k==='BracketRight'||k==='BracketLeft')changeLayer(k==='BracketRight'?1:-1);
@@ -338,7 +309,7 @@ $('release').onclick=clearLock;
 $('fluid').onclick=()=>selectAt(innerWidth/2,innerHeight/2,true);
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();
- if(!paused)(inspecting?section:view).zoom(T.MathUtils.clamp(e.deltaY*.0015,-.22,.22));
+ if(!paused)view.zoom(T.MathUtils.clamp(e.deltaY*.0015,-.22,.22));
 },{passive:false});
 canvas.oncontextmenu=e=>e.preventDefault();
 let pinch=null;
@@ -354,7 +325,7 @@ canvas.onpointerdown=e=>{
  const orbit=e.button===2||e.altKey||e.ctrlKey;
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,orbit,dragged:false};
  canvas.setPointerCapture(e.pointerId);
- if(!orbit&&!inspecting)nav=null;
+ if(!orbit)nav=null;
 };
 canvas.onpointermove=e=>{
  if(!pointer||paused)return;
@@ -364,19 +335,18 @@ canvas.onpointermove=e=>{
   const span=()=>Math.max(12,Math.hypot(pointer.x-pinch.x,pointer.y-pinch.y));
   const before=span();
   point.x=e.clientX;point.y=e.clientY;
-  (inspecting?section:view).zoom(Math.log(before/span()));
+  view.zoom(Math.log(before/span()));
   return;
  }
  if(pointer.id!==e.pointerId)return;
  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
  if(!pointer.dragged&&Math.hypot(dx,dy)<5)return;
  pointer.dragged=true;
- if(inspecting)section.rotate(dx,dy);
- else if(pointer.orbit)view.orbit(dx,dy);
+ if(pointer.orbit)view.orbit(dx,dy);
  else{yaw+=dx*.0046;pitch-=dy*.0046}
  pointer.x=e.clientX;pointer.y=e.clientY};
 canvas.onpointerup=e=>{
- if(pointer?.id===e.pointerId&&!pointer.orbit&&!pointer.dragged&&e.button===0)(inspecting?section.select:selectAt)(e.clientX,e.clientY);
+ if(pointer?.id===e.pointerId&&!pointer.orbit&&!pointer.dragged&&e.button===0)selectAt(e.clientX,e.clientY);
  endGesture(e);
 };
 function endGesture(e){
@@ -390,7 +360,6 @@ document.addEventListener('visibilitychange',resetInput);
 let prev=-1;
 function frame(now){
  requestAnimationFrame(frame);if(paused)return;
- if(inspecting){section.draw(now*.001);return}
  const delta=Math.max(0,(now-lastFrame)/1000);let dt=Math.min(.1,delta);lastFrame=now;time+=dt;
  drive(dt);bio.update(time);scene.updateMatrixWorld();bio.detail(camera);getHit();scan(delta);
  sub.update(time,dt,speed,reading!==-1?hit.point:null);

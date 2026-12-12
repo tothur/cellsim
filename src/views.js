@@ -9,7 +9,7 @@ export function views(camera,boat,button,notice,hu=false){
    const name=labels[i];
    button.title=hu?name+' · Nézetváltás (C) · Forgatás a jobb egérgombbal':name+' view · C to cycle · right-drag to orbit';
    button.setAttribute('aria-label',button.title);
-   button.classList.toggle('on',i!==0);
+   button.querySelector('b').textContent=name;
    if(announce)notice(hu?name+(i===4?' · Vissza a C gombbal':''):name+' view'+(i===4?' · C to return':''),1.6);
  }
  function zoom(amount){
