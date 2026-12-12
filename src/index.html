@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title data-hu="A sejt mélyén • Felfedezőút egy emberi sejtben">Cell Dive • Human cell explorer</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--yellow:#ffdb45;--mint:#69f4de;--mono:'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace;--pad:clamp(18px,2.6vw,48px)}
+body{margin:0;background:#061329;color:#f5fbff;font:15px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;user-select:none;touch-action:none}
+#world,#shade,main{position:absolute;inset:0;width:100%;height:100%}#world{cursor:grab}#world:active{cursor:grabbing}
+#shade,main{pointer-events:none}
+#shade{background:radial-gradient(ellipse at 61% -17%,#97fff62b,transparent 42%),linear-gradient(180deg,#010d20a6,transparent 19%,transparent 73%,#010b1dba),radial-gradient(ellipse at center,transparent 45%,#0110214a 81%,#000819a8)}
+button{pointer-events:auto;font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;padding:0;display:flex;align-items:center;justify-content:center;transition:.16s}button:hover{filter:brightness(1.16);background:#285064}button:active{transform:scale(.97)}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;flex:none}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);display:flex;justify-content:space-between}
+header{top:var(--pad);align-items:flex-start}footer{bottom:var(--pad);align-items:flex-end}
+.brand{font-size:23px;font-weight:850;letter-spacing:2.1px;display:flex;align-items:center;gap:12px}
+.brand svg{height:34px;width:50px;color:var(--yellow)}.micro{font:bold 11px var(--mono);letter-spacing:1.6px;text-transform:uppercase}
+.location{margin-top:9px;color:#c2dbe4;display:flex;gap:10px;align-items:center}
+.location:before{content:'';background:var(--mint);border-radius:50%;width:6px;height:6px;box-shadow:0 0 10px var(--mint)}
+nav{display:flex;gap:9px;align-items:center}
+.glass,nav button{background:linear-gradient(115deg,#051627dd,#071928bb);border:1px solid #b5eeff38;backdrop-filter:blur(16px);box-shadow:0 4px 24px #0002;border-radius:16px}
+nav button{height:43px;min-width:43px;border-radius:50%}nav #log{border-radius:24px;padding:0 17px;gap:9px;font-weight:600;font-size:13px}
+#count{font:600 13px var(--mono);color:var(--yellow)}#lamp.on,#camera.on{color:var(--yellow);border-color:#ffdb4566;background:#3f391bbb}
+#compass{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--pad) - 5px);height:57px;width:min(28vw,390px);mask-image:linear-gradient(to right,transparent,#000 17%,#000 83%,transparent)}
+#reticle{position:absolute;top:50%;left:50%;width:42px;height:42px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 3px #001326)}
+#tag{position:absolute;top:calc(50% - 182px);left:calc(50% + 36px);background:#04192adb;padding:9px 14px;border:1px solid #c9fdff54;border-radius:9px;box-shadow:0 4px 24px #0002;backdrop-filter:blur(10px)}
+#tag b{font-size:14px;letter-spacing:.1px}#distance{margin-top:4px;color:var(--mint);font:12px var(--mono)}
+#tag:before{content:'';position:absolute;top:100%;left:0;width:0;border-top:1px solid #e3ffffc4}
+#tag:after{content:'';position:absolute;top:100%;left:0;width:104px;transform:rotate(103deg);transform-origin:left center;border-top:1px solid #e3ffffc4}
+#meter{width:182px;text-shadow:0 2px 6px #0006}
+#rate{font:600 40px/1.26 var(--mono);letter-spacing:-2px}small{font-size:14px;letter-spacing:0;font-weight:500;color:#b5cfd7}
+#bars{height:10px;background:linear-gradient(90deg,var(--yellow) var(--power,4%),#d3efff41 0);mask:repeating-linear-gradient(90deg,black 0 6px,transparent 6px 9px);margin-top:4px}
+#scanner{width:268px;padding:17px;border-radius:17px}
+.row{display:flex;align-items:center;gap:9px}#scanner svg,#scanner .micro{color:var(--mint)}
+#scanner .row span:last-child{margin-left:auto;color:#b3cfd5;font:11px var(--mono)}
+#plot{width:100%;height:50px;display:block;margin:10px 0}
+#scan,#resume{background:var(--yellow);font-size:14px;font-weight:700;color:#0c1a28;width:100%;height:40px;border-radius:9px;gap:12px;position:relative;overflow:hidden}
+#scan:before{content:'';position:absolute;left:0;bottom:0;background:#06af8b;width:var(--pct,0);height:4px}
+kbd{font:600 11px var(--mono);text-transform:uppercase;display:inline-flex;align-items:center;justify-content:center;height:23px;min-width:23px;padding:0 5px;border:1px solid #c9e6f753;background:#102534a6;color:#f6fafc;border-radius:5px}
+#scan kbd{font-size:10px;height:19px;color:#1c2a2a;border-color:#1c2a2a77;background:#fff2}
+#tips{display:flex;gap:19px;align-items:center;position:absolute;left:50%;transform:translateX(-50%);bottom:var(--pad);font-size:12px;font-weight:500;color:#e3f0f3;text-shadow:0 1px 5px #000}
+#tips span{display:flex;align-items:center;gap:4px;white-space:nowrap}#tips kbd:last-child{margin-right:3px}
+#notice{position:absolute;left:50%;top:16%;transform:translateX(-50%);padding:10px 19px;font-size:14px;text-align:center;max-width:90%}
+#result{position:absolute;bottom:calc(100% + 10px);right:0;width:268px;padding:16px;font-size:13px;color:#d4e5e9;line-height:1.46}
+#result b{display:block;color:white;font-size:16px;margin:6px 0}
+#result .micro{color:var(--mint)}
+[hidden]{display:none!important}
+dialog{background:linear-gradient(130deg,#0c2839f7,#081524fa);color:white;padding:28px;width:min(490px,94vw);max-height:92dvh;border:1px solid #96e5ff45;border-radius:22px;box-shadow:0 20px 70px #0006;touch-action:pan-y}
+dialog::backdrop{background:#010a18a8;backdrop-filter:blur(7px)}
+dialog h2{margin:0 0 19px;font-size:24px}dialog p{font-size:14px;line-height:1.5;color:#c0d8e1}
+dialog button.item, .key{width:100%;display:flex;justify-content:space-between;align-items:center;gap:9px;text-align:left;padding:10px 2px;border-top:1px solid #ffffff24;font-size:14px}
+button.item b{color:var(--mint);font-size:12px;text-align:right}button.item span{max-width:57%}
+#resume{margin-top:17px} #touch{display:none}
+@media(max-width:1060px){#tips{gap:10px}#tips span:last-child{display:none}#meter{width:148px}#scanner,#result{width:232px}#tips{left:46%}}
+@media(max-width:850px){#compass,#tips{display:none} .brand{font-size:18px;gap:7px}.brand svg{width:36px;height:26px}.micro{font-size:10px;letter-spacing:1px}nav button{min-width:36px;height:36px}nav{gap:5px}#log span:first-of-type{display:none}nav #log{padding:0 11px;gap:5px}}
+@media(pointer:coarse),(max-width:700px){#tips,#scan kbd{display:none}#touch{position:absolute;display:flex;gap:6px;bottom:var(--pad);left:var(--pad)}#touch button{width:41px;height:43px;font-weight:bold;font-size:20px;border-radius:12px}#meter{margin-bottom:60px}#rate{font-size:26px}#scanner,#result{width:201px;padding:11px}#plot{height:31px}#scanner .row span:last-child{display:none}#tag{left:calc(50% + 37px);top:calc(50% - 105px);padding:6px 9px}#tag:before{display:none}#tag:after{left:1px;top:100%;width:42px;transform:rotate(115deg)}#tag b{font-size:12px}}
+@media(max-width:580px){:root{--pad:12px}#meter{width:110px;margin-bottom:97px}#touch{display:grid;grid-template-columns:repeat(2,1fr)}#touch button{height:38px}#result{font-size:12px}#notice{top:12%;width:max-content}.brand{font-size:14px}.location{font-size:8px;gap:5px}.brand svg{width:28px}nav svg{width:17px}#scanner,#result{width:183px}}
+@media(max-height:520px){:root{--pad:13px}#scanner{padding:9px}#plot{display:none}#scan{margin-top:7px;height:32px}#meter{font-size:10px}#notice{top:17%}}
+#lock{color:var(--mint);font:11px/1.35 var(--mono);margin:9px 0}
+@media(min-width:1201px){#tips{gap:13px;left:47%}}
+@media(max-width:1200px){#tips span:nth-child(3),#tips span:last-child{display:none}}
+@media(max-width:1050px){#compass{display:none}}
+@media(max-width:580px){#touch{grid-template-columns:repeat(3,1fr);gap:4px}#touch button{width:37px}.brand{letter-spacing:1px}nav button{min-width:32px;height:32px}nav #log{padding:0 6px}}
+@media(max-width:370px){.brand svg,.location,nav #log svg{display:none}#touch button{width:31px}#scanner,#result{width:166px}}
+#layers{display:flex;justify-content:space-between;gap:6px;margin:6px 0}
+#layers button,#fluid{color:#c6eee9;border:1px solid #b5eeff38;padding:5px 8px;border-radius:6px;font-size:11px}
+#fluid{margin-left:auto}#scanner .row span:last-child{margin-left:2px}
+#world{cursor:crosshair}
+#scanner .hint{text-align:center;color:#c1d9e3;font-size:11px;margin-top:9px}
+@media(max-height:560px){#scanner .hint{display:none}#result{bottom:0;right:calc(100% + 10px)}}
+
+ #tag{max-width:min(240px,36vw)}
+ #scanner .hint{line-height:1.35}
+ #scanner .row{gap:6px}
+ #lock,#result,button.item b{overflow-wrap:anywhere}
+ #result{max-height:calc(100dvh - 345px);overflow:auto;pointer-events:auto}
+ #layers button{padding:5px 6px}
+ #tips{gap:12px}
+ .key kbd{white-space:nowrap;flex:none}
+ .key{text-align:right}
+ @media(max-width:1300px){#tips span:nth-child(3),#tips span:last-child{display:none}}
+ @media(max-width:980px){#tips span:nth-child(4){display:none}}
+ @media(max-width:580px){.brand{font-size:12px;gap:4px;letter-spacing:.5px}#scanner .row{gap:4px}#layers{flex-wrap:wrap}#layers button{padding:5px 3px}#result{font-size:12px}#result b{font-size:14px}.key kbd{font-size:10px}.key{font-size:13px}}
+ @media(max-width:400px){.brand svg{display:none}}
+ @media(max-width:350px){.brand{max-width:70px}#fluid{padding-inline:3px}}
+ @media(max-height:560px){#result{max-height:75dvh;width:min(254px,43vw)}}
+ 
+#language{display:flex;align-items:center;border-radius:24px;padding:4px;gap:2px;pointer-events:auto}
+#language button{height:33px;min-width:36px;border:none;box-shadow:none;background:transparent;color:#bbd3df;font:700 12px var(--mono);letter-spacing:.5px;border-radius:19px}
+#language button:hover{color:white;background:#ffffff1a}
+#language button[aria-pressed=true]{background:var(--yellow);color:#071927}
+#language button:focus-visible{outline:2px solid white;outline-offset:1px}
+#panelHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px;gap:10px}
+#panelHead h2{margin:0}
+#tips b{font-weight:inherit}
+@media(max-width:1290px){#compass{width:24vw;left:45%}}
+@media(max-width:1160px){#compass{display:none}}
+@media(max-width:850px){#language button{min-width:31px;height:26px;font-size:11px}}
+@media(max-width:580px){nav #language{position:absolute;top:56px;right:0}#panelHead h2{font-size:18px}}
+
+#sectionButton{position:absolute;left:var(--pad);top:calc(var(--pad) + 77px);padding:8px 13px;gap:8px;border-radius:20px;font-size:12px;font-weight:600}
+#sectionButton svg{width:17px;height:17px;color:var(--mint)}
+#sectionButton kbd{height:18px;min-width:18px;font-size:10px}
+#sectionHud{display:none}
+body.section #sectionHud{display:block}
+body.section :is(footer,#touch,#tips,#compass,#reticle,#tag,#notice,#log,#camera,#lamp,#help,#pause,.location,#sectionButton){display:none!important}
+body.section #world{cursor:grab}body.section #world:active{cursor:grabbing}
+body.section nav #language{position:static}
+body.section .brand{font-size:16px}
+#sectionTitle{position:absolute;top:calc(var(--pad) + 38px);left:var(--pad);color:var(--mint);letter-spacing:1.2px;font:600 11px var(--mono);text-transform:uppercase}
+#membraneBack{position:absolute;top:var(--pad);right:calc(var(--pad) + 100px);padding:11px 15px;border-radius:22px;font-size:13px;font-weight:600}
+#sides{position:absolute;top:15%;bottom:21%;left:var(--pad);display:flex;flex-direction:column;justify-content:space-between;font:600 11px var(--mono);text-transform:uppercase;letter-spacing:1.6px;color:#c2edf7;text-shadow:0 1px 5px #000}
+#sectionLegend{position:absolute;bottom:2.5%;left:50%;width:min(780px,95vw);padding:12px 16px;transform:translateX(-50%);background:#041321df}
+#parts{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#parts button{font-weight:550;font-size:13px;border-radius:20px;padding:7px 10px;gap:7px;border:1px solid transparent;color:#d5e6f4}
+#parts button:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--swatch)}
+#parts button[aria-pressed=true]{border-color:var(--swatch);color:white;background:#193549}
+#partInfo{text-align:center;font-size:13px;line-height:1.4;margin:8px auto 0;color:#d8e6ec}
+@media(max-width:760px),(max-height:580px){#parts button{font-size:11px;padding:4px 6px}#sectionLegend{padding:7px}#partInfo{font-size:11px;margin-top:4px}#sectionTitle{font-size:9px;top:calc(var(--pad) + 39px)}body.section .brand{font-size:12px}#membraneBack{right:calc(var(--pad) + 80px);font-size:11px;padding:8px}#sides{font-size:9px;bottom:24%}#sectionButton{top:calc(var(--pad) + 52px);font-size:11px}}
+@media(max-width:580px){#sectionButton kbd,body.section .brand svg{display:none}#sectionButton{height:36px;padding:5px 9px}#sides{top:14%;bottom:26%}}
+@media(max-height:500px){#sides{display:none}#sectionLegend{bottom:1%}}
+</style></head>
+<body>
+<canvas id="world"></canvas><div id="shade"></div>
+<main id="hud">
+<header>
+<div><div class="brand"><svg viewBox="0 0 54 34" stroke-width="2.6"><path d="M7 21q7-10 14-10h18a10 10 0 0 1 0 20H21Q14 31 7 21ZM7 21l-5-7v14zM21 11V7h11v4M26 7V2h6"/><circle cx="22" cy="21" r="2"/><circle cx="31" cy="21" r="2"/><circle cx="40" cy="21" r="2"/></svg><span data-hu="A SEJT MÉLYÉN">CELL DIVE</span></div><div class="location micro" data-hu="Emberi sejt &nbsp;/&nbsp; Citoszol">Human cell &nbsp;/&nbsp; Cytosol</div></div>
+<nav>
+<div id="language" class="glass" role="group" aria-label="Language" data-hu-label="Nyelv">
+<button data-locale="en" lang="en" aria-label="English" title="English">EN</button>
+<button data-locale="hu" lang="hu" aria-label="Magyar" title="Magyar">HU</button>
+</div>
+<button id="log" title="Cell survey and navigation (Tab)" data-hu-title="Mérési napló és célpontválasztás (Tab)"><svg viewBox="0 0 24 24"><path d="M4 20V5q0-2 2-2h13v15H6a2 2 0 0 0 0 4h13v-4M8 3v15m3-10h5m-5 4h3"/></svg><span data-hu="Napló">Survey</span><span id="count">0/6</span></button>
+<button id="camera" title="Camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button class="on" id="lamp" title="Headlights (L)" data-hu-title="Fényszórók (L)" aria-label="Headlights" data-hu-label="Fényszórók"><svg viewBox="0 0 24 24"><path d="M12 5Q22 5 22 12T12 19Q8 12 12 5ZM2 9l5-2m-5 7 5-2m-5 7 5-2"/></svg></button>
+<button id="help" title="Controls and model (H)" data-hu-title="Irányítás és a modell leírása (H)" aria-label="Help" data-hu-label="Súgó"><svg viewBox="0 0 24 24" stroke-width="2.4"><path d="M8 8a4.1 4.1 0 1 1 6 3.6q-2 .9-2 3.4M12 19v.4"/></svg></button>
+<button id="pause" title="Pause (P)" data-hu-title="Szünet (P)" aria-label="Pause" data-hu-label="Szünet"><svg viewBox="0 0 24 24" stroke-width="3.5"><path d="M8 5v14m8-14v14"/></svg></button>
+</nav></header>
+<button class="glass" id="sectionButton" title="Inspect the plasma membrane (M)" data-hu-title="A sejthártya vizsgálata (M)"><svg viewBox="0 0 24 24"><path d="M4 5v5m8-5v5m8-5v5M4 19v-5m8 5v-5m8 5v-5"/><g fill="currentColor"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="20" cy="20" r="2"/></g></svg><span data-hu="Sejthártya">Membrane</span><kbd>M</kbd></button>
+<div id="sectionHud">
+<button class="glass" id="membraneBack" data-hu="← Vissza">← Back to dive</button>
+<div id="sectionTitle" data-hu="Sejthártya · Nagyított metszet · Húzással forgatható">Plasma membrane · Magnified section · Drag to rotate</div>
+<div id="sides"><span data-hu="Sejten kívüli tér">Extracellular space</span><span data-hu="Citoszol">Cytosol</span></div>
+<div id="sectionLegend" class="glass"><div id="parts"></div><div id="partInfo" aria-live="polite"></div></div>
+</div>
+<canvas id="compass" width="780" height="114"></canvas>
+<svg id="reticle" viewBox="0 0 42 42" stroke-width="1.5"><circle cx="21" cy="21" r="14" stroke-dasharray="14 8" stroke-dashoffset="-4"/><path d="M21 1v6m0 28v6M1 21h6m28 0h6"/><circle cx="21" cy="21" r="2" fill="#ffdb45" stroke="none"/></svg>
+<div id="tag" hidden><b id="name"></b><div id="distance"></div></div>
+<div class="glass" hidden id="notice"></div>
+<footer>
+<div id="meter"><div class="micro" id="drive">Speed</div><div><span id="rate">0.00</span> <small>µm/s</small></div><div id="bars"></div></div>
+<section class="glass" id="scanner"><div class="row"><svg viewBox="0 0 24 24"><path d="M1 12h4l2-7 4 15 3-18 3 14 2-4h4"/></svg><span class="micro">Raman</span><button id="fluid" title="Scan the surrounding cytosol (V)" data-hu-title="A környező citoszol vizsgálata (V)" data-hu="Citoszol">Cytosol</button><span>785 nm</span></div>
+<div id="lock" hidden></div><div id="layers" hidden><button id="next" title="Scan the next layer (])">Layer</button><button id="release" data-hu="Követés vége">Release</button></div><canvas id="plot" width="466" height="100"></canvas>
+<button id="scan"><kbd data-hu="Szóköz">Space</kbd><span id="action">Scan target</span></button><div class="hint" data-hu="Kattints vagy koppints a mérés helyére">Click or tap anywhere to scan</div></section>
+<div class="glass" hidden id="result"></div>
+</footer>
+<div id="tips"><span><kbd>W</kbd><kbd>S</kbd> <b data-hu="Hajtás">Thrust</b></span><span><kbd>A</kbd><kbd>D</kbd> <b data-hu="Fordulás">Turn</b></span><span><kbd>↑</kbd><kbd>↓</kbd> <b data-hu="Orr fel/le">Pitch</b></span><span><kbd>Q</kbd><kbd>E</kbd> <b data-hu="Le / fel">Dive / Rise</b></span><span><kbd data-hu="Y">Z</kbd><kbd>X</kbd> <b data-hu="Oldalazás">Slide</b></span><span><kbd>C</kbd> <b data-hu="Nézet">View</b></span></div>
+<div id="touch"><button class="glass" data-key="KeyW" aria-label="Accelerate" data-hu-label="Gyorsítás">＋</button><button class="glass" data-key="KeyS" aria-label="Brake and reverse" data-hu-label="Fékezés és hátramenet">−</button><button class="glass" data-key="KeyZ" aria-label="Slide left" data-hu-label="Oldalazás balra">←</button><button class="glass" data-key="KeyX" aria-label="Slide right" data-hu-label="Oldalazás jobbra">→</button><button class="glass" data-key="KeyE" aria-label="Rise" data-hu-label="Emelkedés">↑</button><button class="glass" data-key="KeyQ" aria-label="Dive" data-hu-label="Merülés">↓</button></div>
+</main>
+<dialog id="panel"><div id="panelHead"><h2 id="heading"></h2></div><div id="body"></div><button id="resume" data-hu="Folytatás">Resume dive</button></dialog>
+<script>/*GAME*/</script></body></html>
