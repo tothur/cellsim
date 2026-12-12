@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<defs>
+<radialGradient id="sea" cx=".62" cy=".35" r=".76"><stop stop-color="#11899c"/><stop offset="1" stop-color="#03132e"/></radialGradient>
+<linearGradient id="h" x2="0" y2="1"><stop stop-color="#fff47a"/><stop offset=".44" stop-color="#ffda18"/><stop offset="1" stop-color="#f08309"/></linearGradient>
+<g id="port"><circle r="9" fill="#062442" stroke="#fff299" stroke-width="2.5"/><path d="M-5 0Q-4-5 1-5" fill="none" stroke="#6af7ed" stroke-width="2.5" stroke-linecap="round"/></g>
+</defs>
+<rect width="128" height="128" fill="url(#sea)"/>
+<g fill="#72fff4" fill-opacity=".18" stroke="#78e6e3" stroke-width="1.6"><circle cx="92" cy="27" r="6"/><circle cx="106" cy="38" r="3"/><circle cx="30" cy="43" r="4"/></g>
+<g transform="rotate(-12 64 64)">
+<path d="M64 46V30H76" stroke="#ffdc27" stroke-width="8" fill="none" stroke-linejoin="round"/>
+<rect x="73" y="23" width="7" height="14" rx="3" fill="#ffb916"/>
+<rect x="49" y="39" width="30" height="20" rx="6" fill="url(#h)"/>
+<path d="M36 67 15 54Q11 52 11 58V88Q11 93 16 90L36 78Z" fill="url(#h)"/>
+<rect x="25" y="50" width="90" height="45" rx="22.5" fill="url(#h)"/>
+<path d="M39 57Q43 54 51 54H90" stroke="#fff9bd" stroke-width="3" fill="none" stroke-linecap="round"/>
+<use href="#port" x="46" y="72"/><use href="#port" x="70" y="72"/><use href="#port" x="94" y="72"/>
+</g></svg>

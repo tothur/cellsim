@@ -1,0 +1,10 @@
+{
+  "name": "Cell Dive",
+  "short_name": "Cell Dive",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#061329",
+  "theme_color": "#061329",
+  "icons": [{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]
+}
