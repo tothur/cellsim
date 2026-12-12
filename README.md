@@ -30,7 +30,7 @@ Choose **EN** or **HU** in the toolbar or any menu. Switching languages keeps yo
 | H / P | Controls / pause |
 | F / R | Toggle instruments / return to the start, keeping scans |
 
-On touch devices, drag to steer, hold + or − for thrust and use the arrows to slide sideways or change depth. The survey tracks six structures for the current session. Survey guidance turns the submarine toward a structure. The camera can move independently. The Raman panel shows the selected target and distance when a scan is locked. The lock follows the selected object as it moves. Press Esc to release it. The compass uses an arbitrary local north.
+Use the left stick to move forward, reverse or slide sideways. Push fully forward to boost. Steer with the right stick and use the arrows to rise or dive. Tap to scan and pinch to zoom. The survey tracks six structures for the current session. Survey guidance turns the submarine toward a structure. The camera can move independently. The Raman panel shows the selected target and distance when a scan is locked. The lock follows the selected object as it moves. Press Esc to release it. The compass uses an arbitrary local north.
 
 ## Membrane close-up
 

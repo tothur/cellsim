@@ -1,3 +1,4 @@
+import {touchControls} from './touch.js';
 import * as T from 'three';
 import {picker,expandSamples} from './scanner.js';
 import {membraneView} from './membrane.js';
@@ -51,11 +52,12 @@ const objects=bio.targets.map(x=>x.o).concat(bio.recycling),forward=V(),yAxis=V(
 scene.updateMatrixWorld(true);
 function say(message,seconds=3){$('notice').hidden=false;$('notice').textContent=message;noticeTime=time+seconds}
 function setAction(s){if($('action').textContent!==s)$('action').textContent=s}
+const touch=touchControls(()=>{nav=null});
 function drive(dt){
  const key=k=>Number(keys.has(k));
- let steering=key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft');
- let tilt=key('ArrowUp')-key('ArrowDown'),up=key('KeyE')-key('KeyQ');
- const a=key('KeyW')-key('KeyS'),side=key('KeyX')-Math.max(key('KeyZ'),hu?key('KeyY'):0);
+ let steering=touch.look.x+key('KeyD')+key('ArrowRight')-key('KeyA')-key('ArrowLeft');
+ let tilt=touch.look.y+key('ArrowUp')-key('ArrowDown'),up=touch.lift+key('KeyE')-key('KeyQ');
+ const a=key('KeyW')-key('KeyS'),side=touch.move.x+key('KeyX')-Math.max(key('KeyZ'),hu?key('KeyY'):0);
  strafe=T.MathUtils.damp(strafe,side*1.52,10,dt);
  lift=T.MathUtils.damp(lift,up*1.36,10,dt);
  if(Math.abs(strafe)<.003)strafe=0;
@@ -72,8 +74,15 @@ function drive(dt){
  pitch=T.MathUtils.clamp(pitch+tilt*dt*1.06,-1.43,1.43);
  pilot.setFromEuler(new T.Euler(pitch,-yaw,0,'YXZ'));
  forward.set(0,0,-1).applyQuaternion(pilot);
- speed=T.MathUtils.clamp(speed+dt*a*2.35,-1.3,keys.has('ShiftLeft')||keys.has('ShiftRight')?4:2.45);
- if(!a)speed*=Math.exp(-dt*2.1);
+ const thrust=touch.move.y;
+ if(thrust){
+  // Reserve the outer quarter of forward travel for boost.
+  const goal=thrust<0?1.3*thrust:3.2*thrust+Math.max(0,thrust-.75)*3.2;
+  speed=T.MathUtils.damp(speed,goal,4,dt);
+ }else{
+  if(a)speed=T.MathUtils.clamp(speed+dt*a*2.35,-1.3,keys.has('ShiftLeft')||keys.has('ShiftRight')?4:2.45);
+  else speed*=Math.exp(-dt*2.1);
+ }
  if(Math.abs(speed)<.007)speed=0;
  const old=pos.clone();
  right.set(1,0,0).applyQuaternion(pilot);
@@ -240,7 +249,7 @@ let currentMenu,section,inspecting=false;
 function toggleSection(){
  if(paused)return;
  inspecting=!inspecting;
- keys.clear();pointer=null;
+ resetInput();
  document.body.classList.toggle('section',inspecting);
  $('hud').hidden=false;
  if(inspecting){
@@ -258,7 +267,7 @@ function close(){
 }
 function menu(type){
  if(paused){close();return}
- paused=true;keys.clear();pointer=null;
+ paused=true;resetInput();
  currentMenu=type;
  $('panelHead').append($('language'));
  renderMenu(type);
@@ -272,7 +281,7 @@ function renderMenu(type){
  const explanation=hu?'<p>A grafikon a szimulált Raman-spektrumot mutatja 650 és 1800 cm⁻¹ között. A sávok bizonyos molekulacsoportok jelenlétére utalhatnak. A vizsgált sejtalkotó nevét a játék a modellből ismeri.</p>':'<p>Simulated Raman traces span 650–1800 cm⁻¹. Band combinations suggest molecular groups. They do not uniquely identify a molecule or organelle.</p>';
  body.innerHTML=type==='log'?intro+samples.map(([n,m],i)=>'<button class="item" data-id="'+i+'"><span>'+n+'</span><b>'+(seen.has(i)?'✓ '+m:(hu?'Célzás →':'Locate →'))+'</b></button>').join('')+explanation:
  (hu?iranyitas:[['W / S','Accelerate / brake, then reverse'],['Shift + W','Boost'],['Z / X','Slide left / right'],['C or 1–4','Chase, side, overhead, pilot'],['Right-drag','Orbit · C returns to chase'],['Drag','Steer in any direction'],['A / D','Turn left / right'],['↑ / ↓','Pitch up / down'],['Q / E','Dive / rise'],['Click / tap','Scan any point in any view'],['Wheel / + −','Zoom in or out'],['M','Inspect the plasma membrane'],['Space','Scan or repeat'],['[ / ]','Previous / next layer'],['V / Esc','Sample cytosol / release target'],['N / Tab','Next target / survey log'],['L / P','Lights / pause'],['F / R','Hide instruments / return home']]).map(([key,text])=>'<div class="key"><kbd>'+key+'</kbd>'+text+'</div>').join('')+
- (hu?helpHU:'<p>Release thrust to slow down. On touchscreens, drag to steer and use + or − for thrust and the arrows to slide or rise and dive. The camera button cycles views. A selected target stays locked as the camera moves. Choose Release to restore forward aim. Watch particles swirl behind the propeller as thrust changes.</p><p>Explore a stylized 24 µm human cell. Blue and violet barrel-shaped proteasomes break proteins into peptides. Look for green early endosomes sorting cargo and pink lysosomes breaking it down. Watch ribosomes build proteins along pink mRNA strands, vesicles ride microtubules and cargo move in both directions through nuclear pores. Colors, transparency, motion, filament widths and the probe are illustrative. The display models common Raman bands with synthetic intensities.</p>');
+ (hu?helpHU:'<p>Release thrust to slow down. Use the left stick to move forward, reverse or slide sideways. Push fully forward to boost. Steer with the right stick and use the arrows to rise or dive. Tap to scan and pinch to zoom. The camera button cycles views. A selected target stays locked as the camera moves. Choose Release to restore forward aim. Watch particles swirl behind the propeller as thrust changes.</p><p>Explore a stylized 24 µm human cell. Blue and violet barrel-shaped proteasomes break proteins into peptides. Look for green early endosomes sorting cargo and pink lysosomes breaking it down. Watch ribosomes build proteins along pink mRNA strands, vesicles ride microtubules and cargo move in both directions through nuclear pores. Colors, transparency, motion, filament widths and the probe are illustrative. The display models common Raman bands with synthetic intensities.</p>');
  body.querySelectorAll('.item').forEach(button=>button.onclick=()=>{const id=Number(button.dataset.id);close();guide(id);say(samples[id][3],5)});
 }
 function switchLanguage(lang){
@@ -332,13 +341,33 @@ canvas.addEventListener('wheel',e=>{
  if(!paused)(inspecting?section:view).zoom(T.MathUtils.clamp(e.deltaY*.0015,-.22,.22));
 },{passive:false});
 canvas.oncontextmenu=e=>e.preventDefault();
+let pinch=null;
 canvas.onpointerdown=e=>{
+ if(pointer){
+  if(e.pointerType==='touch'&&!pinch){
+   pointer.dragged=true;
+   pinch={id:e.pointerId,x:e.clientX,y:e.clientY};
+   canvas.setPointerCapture(e.pointerId);
+  }
+  return;
+ }
  const orbit=e.button===2||e.altKey||e.ctrlKey;
  pointer={x:e.clientX,y:e.clientY,id:e.pointerId,orbit,dragged:false};
  canvas.setPointerCapture(e.pointerId);
  if(!orbit&&!inspecting)nav=null;
 };
-canvas.onpointermove=e=>{if(pointer?.id!==e.pointerId||paused)return;
+canvas.onpointermove=e=>{
+ if(!pointer||paused)return;
+ if(pinch){
+  const point=[pointer,pinch].find(p=>p.id===e.pointerId);
+  if(!point)return;
+  const span=()=>Math.max(12,Math.hypot(pointer.x-pinch.x,pointer.y-pinch.y));
+  const before=span();
+  point.x=e.clientX;point.y=e.clientY;
+  (inspecting?section:view).zoom(Math.log(before/span()));
+  return;
+ }
+ if(pointer.id!==e.pointerId)return;
  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
  if(!pointer.dragged&&Math.hypot(dx,dy)<5)return;
  pointer.dragged=true;
@@ -348,14 +377,16 @@ canvas.onpointermove=e=>{if(pointer?.id!==e.pointerId||paused)return;
  pointer.x=e.clientX;pointer.y=e.clientY};
 canvas.onpointerup=e=>{
  if(pointer?.id===e.pointerId&&!pointer.orbit&&!pointer.dragged&&e.button===0)(inspecting?section.select:selectAt)(e.clientX,e.clientY);
- pointer=null;
+ endGesture(e);
 };
-canvas.onlostpointercapture=()=>pointer=null;
-document.querySelectorAll('[data-key]').forEach(b=>{
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);nav=null};
- b.onlostpointercapture=()=>keys.delete(b.dataset.key);
-});
-addEventListener('blur',()=>{keys.clear();pointer=null});
+function endGesture(e){
+ if(pointer?.id===e.pointerId||pinch?.id===e.pointerId)pointer=pinch=null;
+}
+canvas.onpointercancel=canvas.onlostpointercapture=endGesture;
+function resetInput(){keys.clear();pointer=pinch=null;touch.reset()}
+addEventListener('blur',resetInput);
+addEventListener('resize',resetInput);
+document.addEventListener('visibilitychange',resetInput);
 let prev=-1;
 function frame(now){
  requestAnimationFrame(frame);if(paused)return;

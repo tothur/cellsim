@@ -30,7 +30,7 @@ A felső eszköztáron és a menükben az **EN** és a **HU** gombbal válthatsz
 | H / P | Súgó / szünet |
 | F / R | Műszerek elrejtése vagy megjelenítése / visszatérés a kezdőpontra a mérési napló megőrzésével |
 
-Érintőképernyőn húzással kormányozhatsz. A + és − gombot nyomva tartva változtathatod a sebességet. A nyilakkal oldalazhatsz, merülhetsz és emelkedhetsz. Az iránytűn az északi irányt a játékban önkényesen jelöltük ki.
+A bal karral előre, hátra és oldalra haladhatsz. A gyorsmenethez told teljesen előre. A jobb karral kormányozhatsz, a nyilakkal emelkedhetsz és merülhetsz. Koppintással mérhetsz, két ujjal nagyíthatsz és kicsinyíthetsz. Az iránytűn az északi irányt a játékban önkényesen jelöltük ki.
 
 ## A sejthártya közelről
 
