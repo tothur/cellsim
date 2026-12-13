@@ -50,8 +50,8 @@ export function picker(scene,camera,boat){
    if(o.isInstancedMesh)clusters.push(o);
    else if(o.userData.kind!==undefined)objects.push(o);
  });
- function collect(x,y){
-   ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),camera);
+ function collect(u,v){
+   ray.setFromCamera(new T.Vector2(u*2-1,1-v*2),camera);
    const near=.81*U.clearance.value;
    const hits=ray.intersectObjects(objects,false).filter(h=>h.object.userData.vehicle||h.distance>near);
    // Billboard clumps face the camera in the vertex shader. Raycast their

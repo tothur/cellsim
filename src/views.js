@@ -14,7 +14,7 @@ export function views(camera,boat,button,notice,hu=false){
  }
  function zoom(amount){
    if(index===0&&amount<0)orbit(0,0);
-   camera.zoom=Math.max(.78,Math.min(innerWidth<innerHeight?1.55:2.35,camera.zoom*Math.exp(-amount)));
+   camera.zoom=Math.max(.78,Math.min(camera.aspect<1?1.55:2.35,camera.zoom*Math.exp(-amount)));
    camera.updateProjectionMatrix();
  }
  function resetZoom(){camera.zoom=1;camera.updateProjectionMatrix()}

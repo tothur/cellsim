@@ -11,7 +11,7 @@
 <style>
 *{box-sizing:border-box} :root{color-scheme:dark;--yellow:#ffdb45;--mint:#69f4de;--mono:'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace;--pad:clamp(18px,2.6vw,48px)}
 body{margin:0;background:#061329;color:#f5fbff;font:15px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;user-select:none;touch-action:none}
-#world,#shade,main{position:absolute;inset:0;width:100%;height:100%}#world{cursor:grab}#world:active{cursor:grabbing}
+#world,#shade,main{position:absolute;inset:0;width:100%;height:100%;height:100dvh}#world{cursor:grab}#world:active{cursor:grabbing}
 #shade,main{pointer-events:none}
 #shade{background:radial-gradient(ellipse at 61% -17%,#97fff62b,transparent 42%),linear-gradient(180deg,#010d20a6,transparent 19%,transparent 73%,#010b1dba),radial-gradient(ellipse at center,transparent 45%,#0110214a 81%,#000819a8)}
 button{pointer-events:auto;font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;padding:0;display:flex;align-items:center;justify-content:center;transition:.16s}button:hover{filter:brightness(1.16);background:#285064}button:active{transform:scale(.97)}
@@ -157,7 +157,7 @@ summary{border-top:1px solid #ffffff24}
  #result{right:0;max-height:40dvh;width:32vw}
 }
 /* Wide cover screens and unfolded touch displays. */
-@media(pointer:coarse) and (min-width:420px) and (min-height:360px){
+@media(pointer:coarse) and (min-width:375px) and (min-height:360px){
  :root{--edge:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));--base:calc(24px + env(safe-area-inset-bottom))}
  #meter{position:fixed;right:calc(var(--edge) + 60px);top:calc(11px + env(safe-area-inset-top));text-align:right;width:96px}
  #rate{font-size:19px}
@@ -171,8 +171,8 @@ summary{border-top:1px solid #ffffff24}
  #result{position:fixed;right:var(--edge);top:calc(70px + env(safe-area-inset-top));bottom:auto;width:min(42vw,280px);max-height:calc(50dvh - 100px - env(safe-area-inset-top))}
  main:has(#result:not([hidden])) :is(#tag,#notice){display:none}
 }
-@media(pointer:coarse) and (min-width:420px) and (orientation:portrait){
- :root{--size:clamp(100px,calc(50vw - 120px),154px)}
+@media(pointer:coarse) and (min-width:375px) and (orientation:portrait){
+ :root{--size:clamp(90px,calc(50vw - 120px),154px)}
  footer{bottom:calc(var(--base) + 54px);justify-content:center}
  .depth{align-self:flex-end;display:flex;gap:12px}
  .depth button{width:clamp(64px,17vw,92px)}
@@ -192,6 +192,25 @@ summary{border-top:1px solid #ffffff24}
  #result{max-height:34dvh}
  #scanner:has(+ #result:not([hidden])) #plot{height:42px}
 }
+@media(pointer:coarse),(max-width:700px){
+ #scanner{gap:3px;padding:4px}
+ #scanner:has(#layers:not([hidden])) .row,#scanner:has(#summary:not([hidden])) #lock{display:none}
+ #scanner #lock{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #summary{order:-2;display:grid;grid-template-columns:1fr;width:100%;height:42px;text-align:left;position:relative;padding:3px 24px 3px 5px;border-radius:9px;font-size:12px}
+ #summary>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ #summaryMol{color:var(--mint);font-size:11px}
+ #summary:after{content:'⌃';position:absolute;right:6px;top:10px;font-size:18px;color:var(--mint)}
+ #summary[aria-expanded=true]:after{transform:rotate(180deg)}
+ #scanner #layers{display:contents}
+ #layers #release{font-size:0;width:40px;height:42px;order:1}
+ #release:after{content:'×';font-size:22px}
+ #layers #next{order:-1;height:42px;flex:1}
+ #scanner:has(#layers:not([hidden])) #scan{min-width:42px;height:42px;flex:1}
+ #scanner:has(#next:not([hidden])):has(#layers:not([hidden])) #scan{font-size:0;gap:0;flex:0 0 42px}
+ #scanner:has(#next:not([hidden])):has(#layers:not([hidden])) #scan:after{content:'↻';font-size:21px}
+ #scanner:has(+ #result:not([hidden])) #plot{height:32px}
+ #result{position:fixed;top:calc(68px + env(safe-area-inset-top));bottom:auto;right:var(--edge);max-height:34dvh;width:min(280px,68vw)}
+}
 </style></head>
 <body>
 <canvas id="world"></canvas><div id="shade"></div>
@@ -208,7 +227,8 @@ summary{border-top:1px solid #ffffff24}
 <footer>
 <div id="meter"><div class="micro" id="drive">Speed</div><div><span id="rate">0.00</span> <small>µm/s</small></div><div id="bars"></div></div>
 <section class="glass" id="scanner"><div class="row"><svg viewBox="0 0 24 24"><path d="M1 12h4l2-7 4 15 3-18 3 14 2-4h4"/></svg><span class="micro">Raman</span><button id="fluid" title="Scan the surrounding cytosol (V)" data-hu-title="A környező citoszol vizsgálata (V)" data-hu="Citoszol">Cytosol</button><span>785 nm</span></div>
-<div id="lock" hidden></div><div id="layers" hidden><button id="next" title="Scan the next layer (])">Layer</button><button id="release" data-hu="Követés vége">Release</button></div><canvas id="plot" width="466" height="100"></canvas>
+<button id="summary" hidden aria-expanded="false" aria-controls="result"><strong id="summaryName"></strong><span id="summaryMol"></span></button>
+<div id="lock" hidden></div><div id="layers" hidden><button id="next" title="Scan the next layer (])">Layer</button><button id="release" aria-label="Release" data-hu-label="Követés vége" data-hu="Követés vége">Release</button></div><canvas id="plot" width="466" height="100"></canvas>
 <button id="scan"><kbd data-hu="Szóköz">Space</kbd><span id="action">Scan target</span></button><div class="hint" data-hu="Kattints vagy koppints a mérés helyére">Click or tap anywhere to scan</div></section>
 <div class="glass" hidden id="result"></div>
 </footer>

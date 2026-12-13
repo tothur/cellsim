@@ -18,12 +18,20 @@ const bio=cell(scene),sub=submarine(scene);
 const view=views(camera,sub.boat,$('camera'),say,hu),flow=cytosolFlow(scene,sub);
 // Retain the high pixel ceiling while allowing constrained devices to recover frame rate.
 let renderScale=1,frames=0,frameSeconds=0;
+const mobile=matchMedia('(pointer:coarse),(max-width:700px)');
 function size(){
- camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?79:60;
- camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(Math.max(1.5,devicePixelRatio),2.5,Math.sqrt(8294400/(innerWidth*innerHeight)))*renderScale);
- renderer.setSize(innerWidth,innerHeight,false);
+ const {width,height}=canvas.getBoundingClientRect();
+ if(!width||!height)return;
+ camera.aspect=width/height;
+ // Widen the vertical field gradually as the available horizontal space narrows.
+ camera.fov=Math.min(98,2*Math.atan(Math.tan(Math.PI/6)/Math.min(1,camera.aspect))*180/Math.PI);
+ camera.updateProjectionMatrix();
+ const ratio=Math.min(Math.max(1.5,devicePixelRatio),2.5,Math.sqrt(8294400/(width*height)))*renderScale;
+ renderer.setDrawingBufferSize(Math.round(width),Math.round(height),ratio);
 }
-size();addEventListener('resize',size);
+size();
+new ResizeObserver(size).observe(canvas);
+addEventListener('pageshow',size);
 const english=[
  ['Nucleus','DNA & RNA','785 and 1094 cm⁻¹ · Pyrimidine rings and phosphate groups. These bands overlap in DNA and RNA.','Eightfold-symmetric pore complexes regulate traffic across the two membranes of the nuclear envelope.',[[785,1],[1094,.79],[1003,.36],[1340,.43],[1445,.39],[1575,.54],[1655,.43]]],
  ['Mitochondrion','Membrane lipids & proteins','1445 and 1655 cm⁻¹ · CH₂ bending and overlapping amide I and C=C vibrations. Phenylalanine contributes near 1003 cm⁻¹.','Cristae are folds of the inner membrane. Look for rows of ATP synthase along their curved edges.',[[720,.31],[785,.11],[1003,.55],[1090,.32],[1267,.47],[1307,.49],[1445,1],[1655,.82],[1742,.26]]],
@@ -110,9 +118,19 @@ function updateSpeed(actual){
  const modes=hu?['Jobbra','Balra','Hátramenet','Gyorsmenet','Sebesség']:['Slide right','Slide left','Reverse','Boost','Speed'];
  $('drive').textContent=modes[Math.abs(strafe)>Math.abs(speed)?(strafe>0?0:1):speed<0?2:Math.abs(speed)>2.46?3:4];
 }
+function hideDetails(){
+ $('summary').hidden=true;
+ $('result').hidden=true;
+ $('summary').setAttribute('aria-expanded','false');
+}
+$('summary').onclick=()=>{
+ $('result').hidden=!$('result').hidden;
+ $('summary').setAttribute('aria-expanded',String(!$('result').hidden));
+ $('result').scrollTop=0;
+};
 function clearLock(){
  layers=[];layer=0;reading=-1;scanTime=0;
- $('result').hidden=true;
+ hideDetails();
 }
 function getHit(){
  const pinned=layers.length>0;
@@ -154,7 +172,9 @@ function getHit(){
 function selectAt(x,y,fluid=false){
  if(paused)return;
  clearLock();
- layers=pick.collect(x,y);
+ const box=canvas.getBoundingClientRect();
+ const u=x==null ? .5 : (x-box.left)/box.width,v=y==null ? .5 : (y-box.top)/box.height;
+ layers=pick.collect(u,v);
  if(fluid)layer=layers.findIndex(h=>h.kind==='cytosol');
  begin();
 }
@@ -167,16 +187,18 @@ function begin(){
  if(paused)return;
  if(!layers.length){
    // In aligned views, use the same fine-grained picker as a pointer click.
-   if(view.forwardView)return selectAt(innerWidth/2,innerHeight/2);
-   if(!hit)return selectAt(innerWidth/2,innerHeight/2,true);
+   if(view.forwardView)return selectAt();
+   if(!hit)return selectAt(null,null,true);
    layers=[{...hit,kind:target,local:hit.object.worldToLocal(hit.point.clone())}];
  }
  getHit();
  speed=strafe=lift=turn=0;nav=null;keys.clear();reading=target;scanTime=0;
- $('result').hidden=true;$('notice').hidden=true;
+ hideDetails();$('notice').hidden=true;
 }
 function renderResult(){
- const [,mol,note]=samples[target];
+ const [name,mol,note]=samples[target];
+ $('summaryName').textContent=name;
+ $('summaryMol').textContent=mol;
  $('result').innerHTML='<div class="micro">'+(hit.object?.userData.vehicle?(hu?'A hajó vizsgálata':'Self scan'):(hu?'Szimulált mérés':'Likely match · simulated'))+'</div><b>'+mol+'</b>'+note;
 }
 function scan(dt){
@@ -188,8 +210,10 @@ function scan(dt){
      seen.add(target);seen.add(goal);
      const completed=bioSurveyCount();
      renderResult();
-     $('result').hidden=false;resultTime=time+9;reading=-1;
-     if(fresh&&typeof goal==='number'){
+     $('summary').hidden=!mobile.matches;
+     $('result').hidden=mobile.matches;
+     resultTime=mobile.matches?Infinity:time+9;reading=-1;
+     if(!mobile.matches&&fresh&&typeof goal==='number'){
        const name=samples[goal][0];
        say(hu?(completed===6?'Mind a hat célpontot megvizsgáltad.':name+' · Mérés rögzítve · '+completed+'/6'):
          (completed===6?'Survey complete · All six structures logged':name+' logged · '+completed+' of 6'),3);
@@ -269,7 +293,7 @@ function switchLanguage(lang){
  updateSpeed(lastSpeed);
  getHit();
  scan(0);
- if(!$('result').hidden)renderResult();
+ if(!$('result').hidden||!$('summary').hidden)renderResult();
  compass();
  if(paused)renderMenu();
 }
@@ -288,7 +312,7 @@ addEventListener('keydown',e=>{
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
  if(e.repeat)return;
  if(k==='Escape'){if(layers.length)clearLock();else menu();return}
- if(k==='KeyV')selectAt(innerWidth/2,innerHeight/2,true);
+ if(k==='KeyV')selectAt(null,null,true);
  if(hu&&['ő','ú','[',']'].includes(e.key.toLowerCase()))changeLayer(['ú',']'].includes(e.key.toLowerCase())?1:-1);
  else if(k==='BracketRight'||k==='BracketLeft')changeLayer(k==='BracketRight'?1:-1);
  if(hu&&['+','-'].includes(e.key))view.zoom(e.key==='+'?-.16:.16);
@@ -306,7 +330,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code));
 $('next').onclick=()=>changeLayer(1);
 $('release').onclick=clearLock;
-$('fluid').onclick=()=>selectAt(innerWidth/2,innerHeight/2,true);
+$('fluid').onclick=()=>selectAt(null,null,true);
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();
  if(!paused)view.zoom(T.MathUtils.clamp(e.deltaY*.0015,-.22,.22));
