@@ -44,8 +44,9 @@ export function expandSamples(samples){
 
 export function picker(scene,camera,boat){
  const ray=new T.Raycaster(),matrix=new T.Matrix4(),center=V(),bounds=new T.Sphere();
- const objects=[],clusters=[];
+ const localRay=new T.Ray(),objects=[],clusters=[];
  scene.traverse(o=>{
+   if(o.isPoints&&o.geometry.attributes.radius)clusters.push(o);
    if(!o.isMesh)return;
    if(o.isInstancedMesh)clusters.push(o);
    else if(o.userData.kind!==undefined)objects.push(o);
@@ -57,6 +58,21 @@ export function picker(scene,camera,boat){
    // Billboard clumps face the camera in the vertex shader. Raycast their
    // individual spheres instead of the undeformed quad geometry.
    for(const o of clusters){
+     if(o.isPoints){
+       // Static sphere centers are already in the cloud's local coordinates.
+       const {position,radius}=o.geometry.attributes;
+       if(!ray.ray.intersectsSphere(bounds.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld)))continue;
+       localRay.copy(ray.ray).applyMatrix4(matrix.copy(o.matrixWorld).invert());
+       for(let i=0;i<position.count;i++){
+         center.fromBufferAttribute(position,i);
+         const r=radius.getX(i);
+         if(localRay.distanceSqToPoint(center)>r*r)continue;
+         center.applyMatrix4(o.matrixWorld);
+         const distance=center.distanceTo(ray.ray.origin);
+         if(distance>=near)hits.push({object:o,point:center.clone(),distance});
+       }
+       continue;
+     }
      if(!o.boundingSphere)o.computeBoundingSphere();
      if(o.frustumCulled&&!ray.ray.intersectsSphere(bounds.copy(o.boundingSphere).applyMatrix4(o.matrixWorld)))continue;
      const positions=o.instanceMatrix.array;

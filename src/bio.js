@@ -7,10 +7,14 @@ export const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/429496729
 const signed=()=>rand()*2-1, unit=()=>V(signed(),signed(),signed()).normalize();
 const noisePixels=new Uint8Array(256*256*4);
 for(let i=0;i<noisePixels.length;i++)noisePixels[i]=rand()*256;
+// Pack the next z slice into alpha. Bilinear filtering now samples both
+// slices in one fetch, including at the wrapping edges of the noise tile.
+for(let y=0;y<256;y++)for(let x=0;x<256;x++)
+ noisePixels[(y*256+x)*4+3]=noisePixels[(((y+17)&255)*256+((x+37)&255))*4];
 const noise=new T.DataTexture(noisePixels,256,256);
 noise.wrapS=noise.wrapT=T.RepeatWrapping;
 noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;noise.generateMipmaps=true;noise.needsUpdate=true;
-export const U={clearance:{value:1.55},clock:{value:0},lamp:{value:1},torch:{value:V()},aim:{value:V()},tex:{value:noise}};
+export const U={bufferHeight:{value:1},clearance:{value:1.55},clock:{value:0},lamp:{value:1},torch:{value:V()},aim:{value:V()},tex:{value:noise}};
 const vshader=`
 varying vec3 w,n,p; varying vec2 st;
 void main(){
@@ -26,7 +30,8 @@ uniform float clock,lamp,clearance;uniform vec3 torch,aim; uniform sampler2D tex
 float noise3(vec3 p){
  vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
  vec2 uv=i.xy+f.xy+vec2(37.,17.)*i.z;
- return mix(texture2D(tex,(uv+.5)/256.).r,texture2D(tex,(uv+vec2(37.5,17.5))/256.).r,f.z);
+ vec2 slices=texture2D(tex,(uv+.5)/256.).ra;
+ return mix(slices.x,slices.y,f.z);
 }
 vec3 fog(vec3 v){float g=pow(max(0.,dot(v,normalize(vec3(.27,.82,-.6)))),4.);
  return vec3(.012,.065,.132)+vec3(.027,.16,.22)*(.5+.5*v.y)+g*vec3(.13,.41,.42);}
@@ -145,22 +150,48 @@ export function tissue(base,edge,kind='solid',alpha=1,extra={}){
 export function ball(parent,mat,pos,r,segments=24){
  const o=new T.Mesh(new T.SphereGeometry(r,segments,Math.max(8,segments*.65|0)),mat);parent.add(o);o.position.copy(pos);return o;
 }
-function clumps(parent,mat,pts,detail=0){
+function clumps(parent,mat,pts,detail=0,compact=true){
  if(!pts.length)return;
  // Analytic spheres for distant and sub-pixel structures.
- let geo=new T.IcosahedronGeometry(1,detail);
+ let geo;
  if(pts.length>300){
- geo=new T.PlaneGeometry(2,2);
- mat=new T.ShaderMaterial({uniforms:mat.uniforms,vertexShader:`
- varying vec2 uv0;varying float dist;
+ // One vertex per small sphere. Keep quads for large or flow-driven
+ // particles so that near-camera clipping and propeller advection still work.
+ const points=compact&&pts.every(([,r])=>r<=.05);
+ mat=new T.ShaderMaterial({uniforms:mat.uniforms,defines:points?{DOTS:1}:{},vertexShader:`
+ #ifdef DOTS
+ attribute float radius;
+ uniform float bufferHeight;
+ varying float coverage;
+ #else
+ varying vec2 uv0;
+ #endif
+ varying float dist;
  void main(){
+ #ifdef DOTS
+ vec4 p=modelViewMatrix*vec4(position,1.);
+ dist=-p.z;
+ float diameter=radius*length(modelMatrix[0].xyz)*projectionMatrix[1][1]*bufferHeight/max(.01,dist);
+ gl_PointSize=max(1.,diameter);
+ coverage=min(1.,diameter*diameter);
+ #else
  vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
  dist=-p.z; uv0=position.xy;
  p.xy+=position.xy*length(instanceMatrix[0].xyz)*length(modelMatrix[0].xyz);
+ #endif
  gl_Position=projectionMatrix*p;
  }`,fragmentShader:common+`
- varying vec2 uv0;varying float dist;uniform vec3 base,edge;
+ #ifdef DOTS
+ varying float coverage;
+ #else
+ varying vec2 uv0;
+ #endif
+ varying float dist;uniform vec3 base,edge;
  void main(){
+ #ifdef DOTS
+ vec2 uv0=(gl_PointCoord-.5)*vec2(2.,-2.);
+ if(dot(uv0,uv0)>coverage)discard;
+ #endif
  float r=dot(uv0,uv0);if(r>1.||dist<clearance*.89)discard;
  vec3 N=vec3(uv0,sqrt(1.-r));
  float l=.5+.5*dot(N,normalize(vec3(-.44,.85,.39)));
@@ -168,7 +199,18 @@ function clumps(parent,mat,pts,detail=0){
  vec3 col=base*(.22+.83*l*l)+edge*(.57*spec+.27*pow(r,3.));
  gl_FragColor=vec4(mix(col,vec3(.036,.16,.23),1.-exp(-.052*pow(max(0.,dist-1.45),1.52))),1.);
  }`});
+ if(points){
+   geo=new T.BufferGeometry();
+   const positions=new Float32Array(pts.length*3),radii=new Float32Array(pts.length);
+   pts.forEach(([p,r],i)=>{p.toArray(positions,i*3);radii[i]=r});
+   geo.setAttribute('position',new T.BufferAttribute(positions,3));
+   geo.setAttribute('radius',new T.BufferAttribute(radii,1));
+   geo.computeBoundingSphere();geo.boundingSphere.radius+=.05;
+   const cloud=new T.Points(geo,mat);
+   parent.add(cloud);return cloud;
  }
+ geo=new T.PlaneGeometry(2,2);
+ }else geo=new T.IcosahedronGeometry(1,detail);
  const obj=new T.InstancedMesh(geo,mat,pts.length);
  const temp=new T.Object3D();
  pts.forEach(([p,s,y=s,z=s],i)=>{temp.position.copy(p);temp.scale.set(s,y,z);temp.updateMatrix();obj.setMatrixAt(i,temp.matrix)});
@@ -184,8 +226,8 @@ function surface(nx,ny,fn){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.userData.grid=[nx,ny];g.setIndex(ix);g.computeVertexNormals();return g;
 }
 function add(parent,g,m){const obj=new T.Mesh(g,m);parent.add(obj);return obj}
-function combine(parent,list,m){let g=mergeGeometries(list);reducedIndex(g,list);list.forEach(s=>s.dispose());return add(parent,g,m)}
-export function cell(scene){
+export function cell(scene,mobile=false){
+ function combine(parent,list,m){let g=mergeGeometries(list);reducedIndex(g,list,mobile);list.forEach(s=>s.dispose());return add(parent,g,m)}
  const tasks=[],targets=[],blocks=[];
  function sample(o,id){o.userData.kind=id;return o}
  function mark(o,id,ctr){o.userData.kind=id;targets.push({o,id,ctr});return o}
@@ -473,8 +515,8 @@ export function cell(scene){
  if(p.distanceTo(V(0,0,7.4))<1.6||blocks.some(([center,r])=>p.distanceToSquared(center)<(r+.09)**2))continue;
  if(i%11===0)bubbles.push([p,.04+rand()**3*.18]);else stray.push([p,.015+.033*rand()]);
  }
- let drift=clumps(scene,tissue(0x81d0dd,0xe1feff,'glass',.43,{side:T.FrontSide}),bubbles,3);
- let free=clumps(scene,tissue(0xf1baae,0xffdecd,'pearl'),stray);
+ let drift=clumps(scene,tissue(0x81d0dd,0xe1feff,'glass',.43,{side:T.FrontSide}),bubbles,mobile?2:3);
+ let free=clumps(scene,tissue(0xf1baae,0xffdecd,'pearl'),stray,0,false);
  sample(drift,'free');sample(free,'protein');
  tasks.push(t=>{drift.position.set(.085*Math.sin(t*.89),.061*Math.cos(t*1.1),.1*Math.sin(t*.45));free.position.set(.073*Math.cos(t*1.22),.09*Math.sin(t*.91),0)});
  // A thin, branched cortex beneath the plasma membrane. Arcs are short to
@@ -551,7 +593,7 @@ export function cell(scene){
  sample(combine(scene,strands,tissue(0xf993ad,0xffbbdd,'rim')),'mrna');
  const n=sites.length*5;
  function units(count,mat,kind){
-   const inst=new T.InstancedMesh(new T.SphereGeometry(1,10,7),mat,count);
+   const inst=new T.InstancedMesh(new T.SphereGeometry(1,mobile?7:10,mobile?5:7),mat,count);
    inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
    inst.frustumCulled=false;scene.add(inst);return sample(inst,kind);
  }
@@ -712,5 +754,5 @@ export function cell(scene){
    });
    feed.instanceMatrix.needsUpdate=tags.instanceMatrix.needsUpdate=products.instanceMatrix.needsUpdate=true;
  });
- return {membrane,recycling,detail:detailManager(scene),targets,blocks,dust:dust.attributes.position,clouds:[drift,free],update:t=>{U.clock.value=t;tasks.forEach(f=>f(t))}};
+ return {membrane,recycling,detail:detailManager(scene,mobile),targets,blocks,dust:dust.attributes.position,clouds:[drift,free],update:t=>{U.clock.value=t;tasks.forEach(f=>f(t))}};
 }

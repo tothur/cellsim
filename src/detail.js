@@ -1,42 +1,57 @@
 import * as T from 'three';
 
 // Reuse the same vertices, normals and UVs at both levels, including the seam.
-export function reducedIndex(geometry,pieces=[geometry]){
+export function reducedIndex(geometry,pieces=[geometry],mobile=false){
  const out=[];
  let base=0;
  for(const part of pieces){
    const tube=part.type==='TubeGeometry',p=part.parameters;
-   const grid=tube?[p.radialSegments,p.tubularSegments]:part.userData.grid;
+   const sphere=mobile&&part.type==='SphereGeometry';
+   const ring=mobile&&part.type==='TorusGeometry';
+   const grid=ring?[p.tubularSegments,p.radialSegments]:sphere?[p.widthSegments,p.heightSegments]:tube?[p.radialSegments,p.tubularSegments]:part.userData.grid;
    if(!grid)return;
-   const [w,h]=grid,dx=w<8?1:2,dy=h>50?3:2;
+   const [w,h]=grid;
+   const dx=ring?1:mobile&&w>=24?3:w<8?1:2;
+   const dy=mobile&&h>=(tube?14:32)?4:h>50?3:2;
    for(let y=0;y<h;y+=dy)for(let x=0;x<w;x+=dx){
      const a=base+y*(w+1)+x,b=base+Math.min(y+dy,h)*(w+1)+x;
      const span=Math.min(w-x,dx);
-     out.push(a,b,a+span,b,b+span,a+span);
+     if(ring)out.push(b,a,b+span,a,a+span,b+span);
+     else out.push(a,b,a+span,b,b+span,a+span);
    }
    base+=part.attributes.position.count;
  }
  geometry.userData.coarse=new T.BufferAttribute(new geometry.index.array.constructor(out),1);
 }
-export function detailManager(scene){
+export function detailManager(scene,mobile=false){
  const meshes=[],center=new T.Vector3();
  scene.traverse(o=>{
    if(!o.isMesh||o.isInstancedMesh)return;
    const g=o.geometry;
-   if(!g.userData.coarse)reducedIndex(g);
+   if(!g.userData.coarse)reducedIndex(g,[g],mobile);
    if(!g.userData.coarse)return;
    g.computeBoundingSphere();g.computeBoundingBox();
-   meshes.push({o,g,fine:g.index,coarse:g.userData.coarse});
+   // A long curved microtubule may enclose the camera in its bounding
+   // sphere while every segment lies several micrometres away.
+   const path=mobile&&g.type==='TubeGeometry'&&o.userData.kind===5
+     ?g.parameters.path.getSpacedPoints(32):null;
+   meshes.push({o,g,path,fine:g.index,coarse:g.userData.coarse});
  });
  return camera=>{
    const eye=camera.position;
    const cortexGap=9*(1-Math.hypot(eye.x/12,eye.y/9,eye.z/12));
-   for(const {o,g,fine,coarse} of meshes){
+   for(const {o,g,path,fine,coarse} of meshes){
      const sphere=g.boundingSphere;
      center.copy(sphere.center).applyMatrix4(o.matrixWorld);
-     const gap=o.userData.kind==='cortex'?cortexGap:
+     let gap=o.userData.kind==='cortex'||(mobile&&o.userData.kind==='linker')?cortexGap:
        center.distanceTo(eye)-sphere.radius*o.matrixWorld.getMaxScaleOnAxis();
-     const wanted=gap/camera.zoom>(g.index===fine?3.4:2.9)?coarse:fine;
+     if(path&&gap<2*camera.zoom){
+       let nearest=Infinity;
+       for(const p of path)nearest=Math.min(nearest,eye.distanceToSquared(p));
+       gap=Math.sqrt(nearest)-.4;
+     }
+     const threshold=mobile?1.85:3.4;
+     const wanted=gap/camera.zoom>(g.index===fine?threshold:threshold-.5)?coarse:fine;
      if(wanted!==g.index)g.setIndex(wanted);
    }
  };

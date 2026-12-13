@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {V,tau,pi,U} from './bio.js';
 
-export function submarine(scene){
+export function submarine(scene,mobile=false){
  const boat=new T.Group();scene.add(boat);
  // Local bow is +X. Curved enamel body with raised seams and brass instruments.
  const enamel=(color,shine=45,specular=0x6a6865)=>new T.MeshPhongMaterial({color,shininess:shine,specular});
@@ -26,12 +26,14 @@ export function submarine(scene){
  }
  const X=V(1,0,0),Y=V(0,1,0),Z=V(0,0,1);
  function part(g,m,p,axis=Y,parent=boat){const o=new T.Mesh(g,m);o.position.copy(p);o.quaternion.setFromUnitVectors(Y,axis);parent.add(o);return o}
- function oval(p,x,y,z,m,parent){const o=part(new T.SphereGeometry(1,Math.max(x,y,z)<.006?12:64,Math.max(x,y,z)<.006?8:40),m,p,Y,parent);o.scale.set(x,y,z);return o}
- function rod(p,r,h,m,a=Y,rTop=r){return part(new T.CylinderGeometry(rTop,r,h,r<.01?16:80),m,p,a)}
- function hoop(p,r,b,m,a){let o=part(new T.TorusGeometry(r,b,16,96),m,p);o.quaternion.setFromUnitVectors(Z,a);return o}
+ function oval(p,x,y,z,m,parent){
+ const r=Math.max(x,y,z),segments=r<.006?12:mobile?(r<.04?20:36):64;
+ const o=part(new T.SphereGeometry(1,segments,Math.round(segments*.625)),m,p,Y,parent);o.scale.set(x,y,z);return o}
+ function rod(p,r,h,m,a=Y,rTop=r){return part(new T.CylinderGeometry(rTop,r,h,r<.01?16:mobile?40:80),m,p,a)}
+ function hoop(p,r,b,m,a){let o=part(new T.TorusGeometry(r,b,mobile?8:16,mobile?(r<.06?32:56):96),m,p);o.quaternion.setFromUnitVectors(Z,a);return o}
  const profile=[[-.398,0],[-.394,.048],[-.36,.066],[-.301,.097],[-.234,.137],[-.16,.155],[-.06,.16],[.09,.16],[.194,.153],[.261,.135],[.313,.103],[.35,.052],[.36,0]];
  let curve=new T.SplineCurve(profile.map(([x,r])=>new T.Vector2(r,x)));
- part(new T.LatheGeometry(curve.getPoints(172),160),yellow,V(),X);
+ part(new T.LatheGeometry(curve.getPoints(mobile?88:172),mobile?88:160),yellow,V(),X);
  for(const [x,r] of [[-.3,.098],[-.217,.143],[.225,.147]])hoop(V(x,0,0),r,.0033,trim,X);
  hoop(V(-.305,0,0),.096,.008,navy,X);
  hoop(V(-.35,0,0),.071,.004,lemon,X);

@@ -11,14 +11,17 @@ let hu=initialLanguage()==='hu';
 localize(hu?'hu':'en');
 const fixed=n=>hu?n.toFixed(2).replace('.',','):n.toFixed(2);
 const $=id=>document.getElementById(id);
-const canvas=$('world'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+const mobile=matchMedia('(pointer:coarse),(max-width:700px)');
+const touchGPU=matchMedia('(pointer:coarse)').matches;
+const canvas=$('world'),renderer=new T.WebGLRenderer({canvas,antialias:!touchGPU,powerPreference:'high-performance'});
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.015,40);
 scene.background=new T.Color(0x07233a);
-const bio=cell(scene),sub=submarine(scene);
+const bio=cell(scene,touchGPU),sub=submarine(scene,touchGPU);
 const view=views(camera,sub.boat,$('camera'),say,hu),flow=cytosolFlow(scene,sub);
 // Retain the high pixel ceiling while allowing constrained devices to recover frame rate.
 let renderScale=1,frames=0,frameSeconds=0;
-const mobile=matchMedia('(pointer:coarse),(max-width:700px)');
+const maxPixels=touchGPU?1250000:8294400;
+const maxRatio=touchGPU?1.75:2.5;
 function size(){
  const {width,height}=canvas.getBoundingClientRect();
  if(!width||!height)return;
@@ -26,8 +29,10 @@ function size(){
  // Widen the vertical field gradually as the available horizontal space narrows.
  camera.fov=Math.min(98,2*Math.atan(Math.tan(Math.PI/6)/Math.min(1,camera.aspect))*180/Math.PI);
  camera.updateProjectionMatrix();
- const ratio=Math.min(Math.max(1.5,devicePixelRatio),2.5,Math.sqrt(8294400/(width*height)))*renderScale;
- renderer.setDrawingBufferSize(Math.round(width),Math.round(height),ratio);
+ const ratio=Math.min(Math.max(1.5,devicePixelRatio),maxRatio,Math.sqrt(maxPixels/(width*height)))*renderScale;
+ if(canvas.width!==Math.floor(Math.round(width)*ratio)||canvas.height!==Math.floor(Math.round(height)*ratio))
+   renderer.setDrawingBufferSize(Math.round(width),Math.round(height),ratio);
+ U.bufferHeight.value=canvas.height;
 }
 size();
 new ResizeObserver(size).observe(canvas);
@@ -58,7 +63,10 @@ let pilot=new T.Quaternion(),ray=new T.Raycaster(),pointer=null,lastFrame=perfor
 const objects=bio.targets.map(x=>x.o).concat(bio.recycling),forward=V(),yAxis=V(0,1,0),temp=V();
 scene.updateMatrixWorld(true);
 function say(message,seconds=3){$('notice').hidden=false;$('notice').textContent=message;noticeTime=time+seconds}
-function setAction(s){if($('action').textContent!==s)$('action').textContent=s}
+function setText(id,value){
+ const node=$(id);
+ if(node.textContent!==value)node.textContent=value;
+}
 const touch=touchControls(()=>{nav=null});
 function drive(dt){
  const key=k=>Number(keys.has(k));
@@ -114,9 +122,9 @@ function drive(dt){
 let lastSpeed=0;
 function updateSpeed(actual){
  lastSpeed=actual;
- $('rate').textContent=fixed(Math.min(actual,5));
+ setText('rate',fixed(Math.min(actual,5)));
  const modes=hu?['Jobbra','Balra','Hátramenet','Gyorsmenet','Sebesség']:['Slide right','Slide left','Reverse','Boost','Speed'];
- $('drive').textContent=modes[Math.abs(strafe)>Math.abs(speed)?(strafe>0?0:1):speed<0?2:Math.abs(speed)>2.46?3:4];
+ setText('drive',modes[Math.abs(strafe)>Math.abs(speed)?(strafe>0?0:1):speed<0?2:Math.abs(speed)>2.46?3:4]);
 }
 function hideDetails(){
  $('summary').hidden=true;
@@ -159,15 +167,15 @@ function getHit(){
  $('lock').hidden=!pinned&&view.forwardView;
  $('layers').hidden=!pinned;
  $('next').hidden=layers.length<2;
- $('next').textContent=(hu?'Réteg ':'Layer ')+(layer+1)+'/'+layers.length+'  ›';
+ setText('next',(hu?'Réteg ':'Layer ')+(layer+1)+'/'+layers.length+'  ›');
  if(pinned)$('next').title=(hu?'Következő mérés · ':'Scan next · ')+samples[layers[(layer+1)%layers.length].kind][0];
  if(hit){
    const name=samples[target][0]+(seen.has(target)?' ✓':'');
    const distance=fixed(hit.distance)+' µm';
-   $('name').textContent=name;
-   $('distance').textContent=distance;
-   $('lock').textContent=name+' · '+distance;
- }else $('lock').textContent=hu?'Kattints a mérés helyére':'Click anywhere to scan';
+   setText('name',name);
+   setText('distance',distance);
+   setText('lock',name+' · '+distance);
+ }else setText('lock',hu?'Kattints a mérés helyére':'Click anywhere to scan');
 }
 function selectAt(x,y,fluid=false){
  if(paused)return;
@@ -186,6 +194,7 @@ function changeLayer(step){
 function begin(){
  if(paused)return;
  if(!layers.length){
+   if(!view.forwardView)getHit();
    // In aligned views, use the same fine-grained picker as a pointer click.
    if(view.forwardView)return selectAt();
    if(!hit)return selectAt(null,null,true);
@@ -223,7 +232,7 @@ function scan(dt){
  const pct=reading===-1?0:Math.min(scanTime/1.55,1);
  $('scan').style.setProperty('--pct',pct*100+'%');
  const progress=Math.floor(100*pct);
- setAction(hu?(reading!==-1?'Mérés · '+progress+'%':seen.has(target)?'Újramérés':'Mérés indítása'):
+ setText('action',hu?(reading!==-1?'Mérés · '+progress+'%':seen.has(target)?'Újramérés':'Mérés indítása'):
    (reading!==-1?'Scanning '+progress+'%':!hit?'Scan here':seen.has(target)?'Scan again':'Scan target'));
  if(time>resultTime)$('result').hidden=true;
  if(time>noticeTime)$('notice').hidden=true;
@@ -238,6 +247,7 @@ function guide(id){
  say(hu?'Célpont · '+samples[nav.id][0]+' · Kormányzással átveheted az irányítást.':'Turning toward '+samples[nav.id][0].toLowerCase()+' · steer to take over',2.5);
 }
 function compass(){
+ if(mobile.matches)return;
  let c=$('compass').getContext('2d');c.clearRect(0,0,780,114);
  c.fillStyle='#ffdb45';c.beginPath();c.moveTo(380,3);c.lineTo(400,3);c.lineTo(390,17);c.fill();
  const degrees=yaw*180/pi;
@@ -251,6 +261,7 @@ function compass(){
  }
 }
 function plot(){
+ if(mobile.matches&&$('result').hidden)return;
  const c=$('plot').getContext('2d'),wt=466;
  c.clearRect(0,0,wt,100);
  c.fillStyle='#8cdedc2e';
@@ -381,20 +392,24 @@ function resetInput(){keys.clear();pointer=pinch=null;touch.reset()}
 addEventListener('blur',resetInput);
 addEventListener('resize',resetInput);
 document.addEventListener('visibilitychange',resetInput);
-let prev=-1;
+let prev=-1,lastAim=-1;
 function frame(now){
- requestAnimationFrame(frame);if(paused)return;
+ requestAnimationFrame(frame);if(paused||document.hidden)return;
  const delta=Math.max(0,(now-lastFrame)/1000);let dt=Math.min(.1,delta);lastFrame=now;time+=dt;
- drive(dt);bio.update(time);scene.updateMatrixWorld();bio.detail(camera);getHit();scan(delta);
+ drive(dt);bio.update(time);scene.updateMatrixWorld();bio.detail(camera);
+ // Only the passive preview is rate limited. Explicit scans still pick
+ // immediately and a locked reticle tracks its target every frame.
+ if(layers.length||!touchGPU||now-lastAim>=50){getHit();lastAim=now}
+ scan(delta);
  sub.update(time,dt,speed,reading!==-1?hit.point:null);
  flow(dt,bio.dust,bio.clouds);
  if(now-prev>69||prev<0){plot();compass();prev=now}
  renderer.render(scene,camera);
  if(delta>0&&delta<.5&&!document.hidden){
    frames++;frameSeconds+=delta;
-   if(frames>=60){
+   if(frames>=60||(touchGPU&&frames>=12&&frameSeconds>.65)){
      const fps=frames/frameSeconds;
-     const scale=fps<26?Math.max(.68,renderScale-.1):fps>52?Math.min(1,renderScale+.05):renderScale;
+     const scale=fps<(touchGPU?30:26)?Math.max(.68,renderScale-.1):fps>52?Math.min(1,renderScale+.05):renderScale;
      if(scale!==renderScale){renderScale=scale;size()}
      frames=frameSeconds=0;
    }
