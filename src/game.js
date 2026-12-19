@@ -62,6 +62,7 @@ let strafe=0,lift=0,pose=.84;
 let pilot=new T.Quaternion(),ray=new T.Raycaster(),pointer=null,lastFrame=performance.now();
 const objects=bio.targets.map(x=>x.o).concat(bio.recycling),forward=V(),yAxis=V(0,1,0),temp=V();
 scene.updateMatrixWorld(true);
+bio.detail.warmup(renderer,camera);
 function say(message,seconds=3){$('notice').hidden=false;$('notice').textContent=message;noticeTime=time+seconds}
 function setText(id,value){
  const node=$(id);

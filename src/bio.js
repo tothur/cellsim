@@ -43,8 +43,10 @@ export function tissue(base,edge,kind='solid',alpha=1,extra={}){
  varying vec3 w,n,p;varying vec2 st; uniform vec3 base,edge;uniform float alpha;
  void main(){
  vec3 toCam=cameraPosition-w;float d=length(toCam);vec3 v=toCam/d;
+ #ifndef NO_CLIP
  if(d<clearance*.81)discard;
  if(d<clearance && texture2D(tex,gl_FragCoord.xy/256.).b>(d/clearance-.81)/.19)discard;
+ #endif
  vec3 N=normalize(n);if(dot(N,v)<0.)N=-N;
  vec3 q=p;
  #ifdef WALL
@@ -145,7 +147,9 @@ export function tissue(base,edge,kind='solid',alpha=1,extra={}){
  float haze=1.-exp(-.042*pow(max(0.,d-1.55),1.52));
  gl_FragColor=vec4(mix(col,fog(-v),haze),t);
  }`,...extra});
- mat.forceSinglePass=true;return mat;
+ mat.forceSinglePass=true;
+ const noClip=new T.ShaderMaterial({uniforms:mat.uniforms,defines:{...mat.defines,NO_CLIP:1},vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,transparent:mat.transparent,depthWrite:mat.depthWrite,side:mat.side});
+ noClip.forceSinglePass=true;mat.userData.noClip=noClip;return mat;
 }
 export function ball(parent,mat,pos,r,segments=24){
  const o=new T.Mesh(new T.SphereGeometry(r,segments,Math.max(8,segments*.65|0)),mat);parent.add(o);o.position.copy(pos);return o;
@@ -158,7 +162,10 @@ function clumps(parent,mat,pts,detail=0,compact=true){
  // One vertex per small sphere. Keep quads for large or flow-driven
  // particles so that near-camera clipping and propeller advection still work.
  const points=compact&&pts.every(([,r])=>r<=.05);
- mat=new T.ShaderMaterial({uniforms:mat.uniforms,defines:points?{DOTS:1}:{},vertexShader:`
+ const clumpUniforms={clearance:U.clearance,scale:{value:parent.scale.x},base:mat.uniforms.base,edge:mat.uniforms.edge};
+ if(points)clumpUniforms.bufferHeight=U.bufferHeight;
+ mat=new T.ShaderMaterial({uniforms:clumpUniforms,defines:points?{DOTS:1}:{},vertexShader:`
+ uniform float clearance,scale;
  #ifdef DOTS
  attribute float radius;
  uniform float bufferHeight;
@@ -166,38 +173,45 @@ function clumps(parent,mat,pts,detail=0,compact=true){
  #else
  varying vec2 uv0;
  #endif
- varying float dist;
+ varying float haze;
  void main(){
  #ifdef DOTS
  vec4 p=modelViewMatrix*vec4(position,1.);
- dist=-p.z;
- float diameter=radius*length(modelMatrix[0].xyz)*projectionMatrix[1][1]*bufferHeight/max(.01,dist);
+ float dist=-p.z;
+ if(dist<clearance*.89){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+ float diameter=radius*scale*projectionMatrix[1][1]*bufferHeight/max(.01,dist);
  gl_PointSize=max(1.,diameter);
  coverage=min(1.,diameter*diameter);
  #else
- vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
- dist=-p.z; uv0=position.xy;
- p.xy+=position.xy*length(instanceMatrix[0].xyz)*length(modelMatrix[0].xyz);
+ vec4 p=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+ float dist=-p.z;
+ if(dist<clearance*.89){gl_Position=vec4(2.,2.,2.,1.);return;}
+ uv0=position.xy;
+ p.xy+=position.xy*length(instanceMatrix[0].xyz)*scale;
  #endif
+ haze=dist>1.45?1.-exp(-.052*pow(dist-1.45,1.52)):0.;
  gl_Position=projectionMatrix*p;
- }`,fragmentShader:common+`
+ }`,fragmentShader:`
  #ifdef DOTS
  varying float coverage;
  #else
  varying vec2 uv0;
  #endif
- varying float dist;uniform vec3 base,edge;
+ varying float haze;uniform vec3 base,edge;
  void main(){
  #ifdef DOTS
  vec2 uv0=(gl_PointCoord-.5)*vec2(2.,-2.);
- if(dot(uv0,uv0)>coverage)discard;
+ float r=dot(uv0,uv0);if(r>coverage)discard;
+ #else
+ float r=dot(uv0,uv0);if(r>1.)discard;
  #endif
- float r=dot(uv0,uv0);if(r>1.||dist<clearance*.89)discard;
- vec3 N=vec3(uv0,sqrt(1.-r));
- float l=.5+.5*dot(N,normalize(vec3(-.44,.85,.39)));
- float spec=pow(max(0.,dot(N,normalize(vec3(-.28,.58,.78)))),25.);
- vec3 col=base*(.22+.83*l*l)+edge*(.57*spec+.27*pow(r,3.));
- gl_FragColor=vec4(mix(col,vec3(.036,.16,.23),1.-exp(-.052*pow(max(0.,dist-1.45),1.52))),1.);
+ vec3 N=vec3(uv0,sqrt(max(0.,1.-r)));
+ float l=.5+.5*dot(N,vec3(-.4257223,.8224181,.3773448));
+ float s=max(0.,dot(N,vec3(-.2768075,.5733869,.7711064)));
+ float s2=s*s,s4=s2*s2,s8=s4*s4;
+ float spec=s8*s8*s8*s;
+ vec3 col=base*(.22+.83*l*l)+edge*(.57*spec+.27*r*r*r);
+ gl_FragColor=vec4(mix(col,vec3(.036,.16,.23),haze),1.);
  }`});
  if(points){
    geo=new T.BufferGeometry();
@@ -236,7 +250,7 @@ export function cell(scene,mobile=false){
  const membrane=sample(ball(scene,wall,V(),1,192),'membrane');
  membrane.scale.set(12,9,12);
  membrane.renderOrder=10; // Occlude the distant wall with opaque foreground geometry first.
- const pearls=tissue(0xffdfb8,0xfffce5,'pearl'),aqua=tissue(0x46bdca,0xc0fff8,'pearl');
+ const pearls=tissue(0xffdfb8,0xfffce5,'pearl',1,{side:T.FrontSide}),aqua=tissue(0x46bdca,0xc0fff8,'pearl',1,{side:T.FrontSide});
  const nuc=V(-3.65,1.42,.05),R=3.32;
  const shell=mark(ball(scene,tissue(0x644dba,0x94dfff,'nuc',.48,{side:T.FrontSide}),nuc,R,176),0,nuc);
  // Two membranes enclose the perinuclear space.
@@ -267,7 +281,7 @@ export function cell(scene,mobile=false){
  gates.push([p.clone().addScaledVector(normal,-.012),.034]);
  if(i%19===0)transport.push([p,normal,sample(ball(scene,pearls,p,.021,14),'export'),rand(),i%2]);
  }
- sample(combine(scene,rings,tissue(0x6858cd,0xbda2ff)),'pore');
+ sample(combine(scene,rings,tissue(0x6858cd,0xbda2ff,'solid',1,{side:T.FrontSide})),'pore');
  sample(clumps(scene,tissue(0xb19dea,0xe9f9ff,'pearl'),poreBeads,1),'pore');
  sample(clumps(scene,tissue(0x6960b5,0xcac4ff,'pearl'),spokes),'pore');
  sample(clumps(scene,tissue(0x160f3f,0x5942aa),gates),'pore');
@@ -281,7 +295,7 @@ export function cell(scene,mobile=false){
  const tubule=(points,r=.047)=>new T.TubeGeometry(new T.CatmullRomCurve3(points),Math.max(14,points.length*7),r,9);
  function stack(center,golgi,count,angle){
    const m=golgi?tissue(0xf17e96,0xffddb4,'sheets'):tissue(0x397ec6,0x93f1ff,'sheets');
-   const lip=golgi?tissue(0xe98288,0xffc692,'rim'):tissue(0x497fbf,0x8bcfff,'rim');
+   const lip=golgi?tissue(0xe98288,0xffc692,'rim',1,{side:T.FrontSide}):tissue(0x497fbf,0x8bcfff,'rim',1,{side:T.FrontSide});
    const sheets=[],lips=[],rows=[],axis=V(0,0,1);
    for(let k=0;k<count;k++){
      const row=k-(count-1)*.5,width=(golgi?1.54:2.31)*(1-.018*row*row+rand()*.07);
@@ -377,7 +391,7 @@ export function cell(scene,mobile=false){
  // invaginations joined to the inner boundary membrane by narrow necks.
  const outer=tissue(0xf45424,0xffc073,'shell',.083,{side:T.DoubleSide});
  const boundary=tissue(0xe63c24,0xff984d,'shell',.095,{side:T.DoubleSide});
- const inner=tissue(0x951339,0xec4337,'matrix');
+ const inner=tissue(0x951339,0xec4337,'matrix',1,{side:T.BackSide});
  const folds=tissue(0xe63420,0xff833e,'crista');
  const rims=tissue(0xf56026,0xffbc53,'rim');
  const flecks=tissue(0xf6995e,0xffdf99,'pearl');
@@ -442,13 +456,13 @@ export function cell(scene,mobile=false){
  const gold=tissue(0xfaa42a,0xffefa4,'glass',.57,{side:T.FrontSide});
  function droplet(x,y,z,r){
  const p=V(x,y,z),resolution=r>.25?64:36;block(p,r);mark(ball(scene,gold,p,r,resolution),4,p);
- sample(ball(scene,tissue(0xb56319,0xffc338,'matrix'),p,r*.96,resolution*.75),4);
+ sample(ball(scene,tissue(0xb56319,0xffc338,'matrix',1,{side:T.FrontSide}),p,r*.96,resolution*.75),4);
  }
  droplet(-1.73,.79,4.99,.29);droplet(2.29,.51,5.51,.188);droplet(1.48,-1.95,3.8,.4);
  droplet(-1.96,.29,5.34,.116);droplet(1.69,.55,5.73,.093);
  for(let i=0;i<27;i++){let p=unit().multiplyScalar(5+rand()*4);p.y*=.79;if(p.distanceTo(nuc)>4&&p.distanceTo(V(0,0,6))>3&&!blocks.some(([center,r])=>p.distanceToSquared(center)<(r+.45)**2))droplet(...p.toArray(),.13+rand()*.32)}
  const trackM=tissue(0x27899d,0x8ff7ff,'track'),traffic=tissue(0x3bdadb,0xe2ffff,'glass',.54,{side:T.FrontSide});
- const cargo=tissue(0xe17e68,0xffe6ce,'pearl'),tubulinA=[],tubulinB=[];
+ const cargo=tissue(0xe17e68,0xffe6ce,'pearl',1,{side:T.FrontSide}),tubulinA=[],tubulinB=[];
  function track(points,size){
    // Hollow tube with 13 longitudinal protofilaments. The diameter and
    // subunit spacing are both magnified so the lattice can be inspected.
@@ -565,20 +579,25 @@ export function cell(scene,mobile=false){
  sample(clumps(scene,tissue(0x6a5ea6,0xb4ffff,'pearl'),oligomers),'channel');
  sample(clumps(scene,tissue(0x16385b,0x258b8b),channels),'channel');
  const dust=new T.BufferGeometry(),pts=[];
- for(let i=0;i<16500;i++){pts.push(signed()*12,signed()*9,signed()*12)}
+ for(let i=0;i<16500;i++){
+   const x=signed()*12,y=signed()*9,z=signed()*12;
+   if(Math.hypot(x/12,y/9,z/12)<=1.01)pts.push(x,y,z);
+ }
  dust.setAttribute('position',new T.Float32BufferAttribute(pts,3));
- scene.add(new T.Points(dust,new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`
+ scene.add(new T.Points(dust,new T.ShaderMaterial({uniforms:{clock:U.clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`
  uniform float clock; varying float br,blur;
  void main(){
  vec3 a=position+.072*sin(position.yzx*123.+clock*vec3(.62,.85,.77));
  vec4 p=modelViewMatrix*vec4(a,1.);
- float d=-p.z; float seed=fract(position.x*73.9);
+ float d=-p.z;
+ if(d<=.35||d>=10.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+ float seed=fract(position.x*73.9);
  blur=1.-smoothstep(.3,2.6,d);
  br=smoothstep(.35,1.35,d)*(1.-smoothstep(3.,10.,d))*(.13+.73*seed*seed);
  gl_PointSize=clamp((5.+seed*10.)/d+blur*16.,1.,44.);
  gl_Position=projectionMatrix*p;
  }`,fragmentShader:`varying float br,blur;
- void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.55,.93,1.,br*(1.-.86*blur)*(1.-smoothstep(.04,1.,r)));}`})));
+ void main(){vec2 q=gl_PointCoord-.5;float r2=dot(q,q)*4.;if(r2>=1.)discard;gl_FragColor=vec4(.55,.93,1.,br*(1.-.86*blur)*(1.-smoothstep(.04,1.,sqrt(r2))));}`})));
  // Free polysomes. Ribosomes travel along one strand in the same direction.
  // Nascent peptides extend from the large subunits and detach at the end.
  const strands=[],sites=[];
@@ -597,8 +616,8 @@ export function cell(scene,mobile=false){
    inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
    inst.frustumCulled=false;scene.add(inst);return sample(inst,kind);
  }
- const large=units(n,pearls,'ribosome'),small=units(n,tissue(0xda816a,0xffccb3,'pearl'),'ribosome');
- const chains=units(n*10,tissue(0x56e0bb,0xb6fff2,'pearl'),'peptide');
+ const large=units(n,pearls,'ribosome'),small=units(n,tissue(0xda816a,0xffccb3,'pearl',1,{side:T.FrontSide}),'ribosome');
+ const chains=units(n*10,tissue(0x56e0bb,0xb6fff2,'pearl',1,{side:T.FrontSide}),'peptide');
  const pivot=new T.Object3D(),anchor=V(),normal=V();
  function put(mesh,id,pos,r){
    pivot.position.copy(pos);pivot.scale.setScalar(Math.max(.00001,r));pivot.updateMatrix();mesh.setMatrixAt(id,pivot.matrix);
@@ -679,9 +698,9 @@ export function cell(scene,mobile=false){
      digestion.push({p:world(v.x,v.y,v.z),r,phase:rand(),dirs:[unit(),unit(),unit()]});
    }
  }
- sample(clumps(scene,tissue(0xe16e55,0xffda73,'pearl'),contents,1),'cargo');
- const recycled=units(endosomes.length*2,tissue(0x85e874,0xf9ffaf,'pearl'),'endosome');
- const fragments=units(digestion.length*4,tissue(0xff9e8d,0xffefb5,'pearl'),'lysosome');
+ sample(clumps(scene,tissue(0xe16e55,0xffda73,'pearl',1,{side:T.FrontSide}),contents,1),'cargo');
+ const recycled=units(endosomes.length*2,tissue(0x85e874,0xf9ffaf,'pearl',1,{side:T.FrontSide}),'endosome');
+ const fragments=units(digestion.length*4,tissue(0xff9e8d,0xffefb5,'pearl',1,{side:T.FrontSide}),'lysosome');
  const moving=V(),tip=V();
  tasks.push(t=>{
    endosomes.forEach(({paths,r},i)=>paths.forEach((path,j)=>{
@@ -717,7 +736,7 @@ export function cell(scene,mobile=false){
  for(let j=0;j<9;j++)lobe(cap,-.152+.012*Math.sin(2*j),.063,.45*j-.25,.033,.026);
  const parts=[alpha,beta,cap].map((list,i)=>{
    const m=mergeGeometries(list);list.forEach(g=>g.dispose());
-   return [m,tissue([0x69c5ff,0x775ee0,0x52e0ca][i],0xdaf8ff,'pearl')];
+   return [m,tissue([0x69c5ff,0x775ee0,0x52e0ca][i],0xdaf8ff,'pearl',1,{side:T.FrontSide})];
  });
  const enzymeSites=processors.map(([x,y,z,angle],i)=>{
    const group=new T.Group();scene.add(group);group.position.set(x,y,z);
@@ -725,9 +744,9 @@ export function cell(scene,mobile=false){
    for(const [geo,mat] of parts)recycling.push(sample(add(group,geo,mat),'proteasome'));
    return group;
  });
- const feed=units(processors.length*22,tissue(0xf18174,0xffddb5,'pearl'),'protein');
- const tags=units(processors.length*4,tissue(0xffc42d,0xfffaca,'pearl'),'protein');
- const products=units(processors.length*12,tissue(0xf18174,0xffddb5,'pearl'),'protein');
+ const feed=units(processors.length*22,tissue(0xf18174,0xffddb5,'pearl',1,{side:T.FrontSide}),'protein');
+ const tags=units(processors.length*4,tissue(0xffc42d,0xfffaca,'pearl',1,{side:T.FrontSide}),'protein');
+ const products=units(processors.length*12,tissue(0xf18174,0xffddb5,'pearl',1,{side:T.FrontSide}),'protein');
  tasks.push(t=>{
    enzymeSites.forEach((g,i)=>{
      const u=(.14+t*.105+i*.31)%1;
@@ -754,5 +773,5 @@ export function cell(scene,mobile=false){
    });
    feed.instanceMatrix.needsUpdate=tags.instanceMatrix.needsUpdate=products.instanceMatrix.needsUpdate=true;
  });
- return {membrane,recycling,detail:detailManager(scene,mobile),targets,blocks,dust:dust.attributes.position,clouds:[drift,free],update:t=>{U.clock.value=t;tasks.forEach(f=>f(t))}};
+ return {membrane,recycling,detail:detailManager(scene,mobile,U.clearance),targets,blocks,dust:dust.attributes.position,clouds:[drift,free],update:t=>{U.clock.value=t;tasks.forEach(f=>f(t))}};
 }
